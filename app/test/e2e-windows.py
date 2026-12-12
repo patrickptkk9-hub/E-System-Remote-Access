@@ -34,7 +34,7 @@ async def main():
         time.sleep(2)
     print('estado do host do serviço:', st)
     results['host_registrado'] = bool(st and st.get('status') == 'ready')
-    owner = ps("Get-CimInstance Win32_Process -Filter \"Name='E-System-Remote-Access.exe'\" | ForEach-Object { $o = Invoke-CimMethod -InputObject $_ -MethodName GetOwner; \"$($_.ProcessId) $($o.User) $($_.CommandLine)\" } | Select-String 'system-host' | Select-Object -First 1")
+    owner = ps("$p = Get-CimInstance Win32_Process -Filter \"Name='E-System-Remote-Access.exe'\" | Where-Object { $_.CommandLine -like '*system-host*' } | Select-Object -First 1; if ($p) { (Get-Process -IncludeUserName -Id $p.ProcessId).UserName + ' ' + $p.CommandLine }")
     print('processo do host:', owner)
     results['host_como_system'] = 'SYSTEM' in owner
 
@@ -65,17 +65,13 @@ async def main():
         await asyncio.sleep(2)
         await ses.screenshot(path='e2e-session.png')
 
-        # mouse: move para 30% / 60% da tela remota
-        box = await ses.evaluate('(() => { const r = video.getBoundingClientRect(); const vw = video.videoWidth, vh = video.videoHeight; const s = Math.min(r.width / vw, r.height / vh); const w = vw * s, h = vh * s; return { x: r.left + (r.width - w) / 2, y: r.top + (r.height - h) / 2, w, h }; })()')
-        await ses.evaluate("document.querySelector('#stage').className = 'fit'")
-        box = await ses.evaluate('(() => { const r = video.getBoundingClientRect(); const vw = video.videoWidth, vh = video.videoHeight; const s = Math.min(r.width / vw, r.height / vh); const w = vw * s, h = vh * s; return { x: r.left + (r.width - w) / 2, y: r.top + (r.height - h) / 2, w, h }; })()')
-        await ses.mouse.move(box['x'] + box['w'] * 0.3, box['y'] + box['h'] * 0.6)
-        await asyncio.sleep(0.5)
-        await ses.mouse.move(box['x'] + box['w'] * 0.3 + 1, box['y'] + box['h'] * 0.6 + 1)
+        # mouse: manda o movimento pelo mesmo canal do app. O mouse local fica fora do
+        # vídeo, senão o cursor de verdade (que passa por cima da própria janela) realimenta.
+        await ses.evaluate("video.style.pointerEvents = 'none'")
+        await ses.evaluate("dc.send(JSON.stringify({ e: 'mm', x: 0.3, y: 0.6 }))")
         await asyncio.sleep(1.5)
         pos = ps('Add-Type -AssemblyName System.Windows.Forms; $p=[System.Windows.Forms.Cursor]::Position; $s=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds; "$($p.X) $($p.Y) $($s.Width) $($s.Height)"')
         print('cursor:', pos)
-        print('ponto no vídeo:', await ses.evaluate(f"JSON.stringify(videoPoint({{clientX: {box['x'] + box['w'] * 0.3}, clientY: {box['y'] + box['h'] * 0.6}}}))"), 'canal:', await ses.evaluate("dc && dc.readyState"))
         print('sessões:', ps("'eu=' + (Get-Process -Id $PID).SessionId + ' console=' + [string](Get-CimInstance Win32_Process -Filter \"Name='esystem-agent.exe'\" | ForEach-Object { $_.SessionId }) ; query user 2>&1 | Out-String"))
         x, y, sw, sh = map(int, pos.split())
         results['mouse'] = abs(x / sw - 0.3) < 0.03 and abs(y / sh - 0.6) < 0.03
@@ -112,6 +108,6 @@ async def main():
     log = os.path.join(PD, 'E-System', 'service.log')
     if os.path.exists(log):
         print(open(log, encoding='utf-8', errors='replace').read()[-3000:])
-    sys.exit(0 if all(results.get(k) for k in ['host_registrado', 'imagem', 'mouse', 'arquivos']) else 1)
+    sys.exit(0 if all(results.get(k) for k in ['host_registrado', 'host_como_system', 'imagem', 'mouse', 'arquivos', 'tela_bloqueada']) else 1)
 
 asyncio.run(main())
