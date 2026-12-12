@@ -78,17 +78,11 @@ svg { display: block; }
 .logo {
   width: 46px;
   height: 46px;
-  border-radius: 10px;
-  border: 2px solid var(--accent);
-  display: grid;
-  place-items: center;
-  color: var(--accent);
-  font-weight: 600;
-  font-size: 19px;
-  box-shadow: 0 0 12px rgba(30, 155, 255, 0.35), inset 0 0 10px rgba(30, 155, 255, 0.15);
-  background: rgba(30, 155, 255, 0.04);
+  flex: none;
+  border-radius: 11px;
+  filter: drop-shadow(0 0 6px rgba(30, 155, 255, 0.35));
 }
-.brand { font-weight: 700; font-size: 15px; margin-left: 8px; }
+.brand { font-weight: 700; font-size: 15px; margin-left: 6px; white-space: nowrap; }
 .spacer { flex: 1; }
 
 .icon-btn {
