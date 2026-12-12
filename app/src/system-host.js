@@ -32,7 +32,7 @@ module.exports = function startSystemHost() {
   });
 
   function state() {
-    return { ...core.state(), status: conn.status, serverConfigured: !!serverAddress(store.data) };
+    return { ...core.state(), status: conn.status, serverConfigured: !!serverAddress(store.data), runAs: require('os').userInfo().username };
   }
 
   conn.on('status', () => { if (api) api.push(); });

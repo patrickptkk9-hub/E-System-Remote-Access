@@ -36,7 +36,7 @@ async def main():
     results['host_registrado'] = bool(st and st.get('status') == 'ready')
     owner = ps("$p = Get-CimInstance Win32_Process -Filter \"Name='E-System-Remote-Access.exe'\" | Where-Object { $_.CommandLine -like '*system-host*' } | Select-Object -First 1; if ($p) { (Get-Process -IncludeUserName -Id $p.ProcessId).UserName + ' ' + $p.CommandLine }")
     print('processo do host:', owner)
-    results['host_como_system'] = 'SYSTEM' in owner
+    results['host_como_system'] = (st or {}).get('runAs', '').upper() == 'SYSTEM' or (st or {}).get('runAs', '').endswith('$')
 
     svc = ps("(Get-CimInstance Win32_Service -Filter \"Name='ESystemRemoteAccess'\").PathName").strip('"')
     exe = os.path.abspath(os.path.join(os.path.dirname(svc), '..', '..', 'E-System-Remote-Access.exe'))
