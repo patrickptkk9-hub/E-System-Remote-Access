@@ -76,6 +76,10 @@ wss.on('connection', (ws, req) => {
     if (!m || typeof m.t !== 'string') return;
 
     switch (m.t) {
+      case 'ping':
+        send(ws, { t: 'pong' });
+        break;
+
       case 'hello': {
         const key = String(m.key || '').slice(0, 100);
         if (key.length < 16) return;

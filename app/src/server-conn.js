@@ -32,15 +32,25 @@ class ServerConn extends EventEmitter {
     ws.on('open', () => {
       this.retryDelay = 1000;
       ws.send(JSON.stringify(this.helloFn()));
+      // mantém a conexão viva (a Cloudflare responde sozinha) e percebe quedas
+      this.lastPong = Date.now();
+      clearInterval(this.pingTimer);
+      this.pingTimer = setInterval(() => {
+        if (Date.now() - this.lastPong > 75000) { ws.terminate(); return; }
+        if (ws.readyState === WebSocket.OPEN) ws.send('{"t":"ping"}');
+      }, 25000);
     });
     ws.on('message', (raw) => {
       let m;
       try { m = JSON.parse(raw); } catch { return; }
+      this.lastPong = Date.now();
+      if (m.t === 'pong') return;
       if (m.t === 'welcome') this.setStatus('ready');
       this.emit('message', m);
     });
     ws.on('close', () => {
       if (this.ws !== ws) return;
+      clearInterval(this.pingTimer);
       this.setStatus('offline');
       this.retry();
     });
@@ -64,10 +74,13 @@ class ServerConn extends EventEmitter {
 
 module.exports = ServerConn;
 
+// "1.2.3.4" -> ws://1.2.3.4:21200 (servidor próprio); "algo.workers.dev" -> wss://algo.workers.dev
 module.exports.normalizeUrl = function normalizeUrl(s) {
-  s = String(s || '').trim();
+  s = String(s || '').trim().replace(/^https:\/\//, 'wss://').replace(/^http:\/\//, 'ws://');
   if (!s) return '';
-  if (!/^wss?:\/\//.test(s)) s = 'ws://' + s;
-  if (!/:\d+(\/|$)/.test(s.replace(/^wss?:\/\//, ''))) s += ':21200';
-  return s;
+  if (/^wss?:\/\//.test(s)) return s;
+  const host = s.split('/')[0];
+  const isIp = /^\d{1,3}(\.\d{1,3}){3}(:\d+)?$/.test(host) || /^localhost(:\d+)?$/.test(host);
+  if (isIp) return 'ws://' + (/:\d+$/.test(host) ? s : s.replace(host, host + ':21200'));
+  return 'wss://' + s;
 };

@@ -1,0 +1,15 @@
+name = "esystem-server"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[[durable_objects.bindings]]
+name = "HUB"
+class_name = "Hub"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Hub"]
+
+# TURN da Cloudflare (opcional): crie em Realtime > TURN e adicione como segredos
+# TURN_KEY_ID e TURN_KEY_TOKEN nas configurações do Worker.
