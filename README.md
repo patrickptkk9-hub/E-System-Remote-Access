@@ -20,7 +20,24 @@ Na tela inicial ficam:
 - **Entrar**: uma conta opcional, guardada no seu servidor, para ter o mesmo histórico em todos os computadores;
 - o tema: escuro, claro ou o mesmo do sistema.
 
-Quando você fecha a janela, o programa continua na bandeja, perto do relógio, para continuar recebendo acessos. Ele também abre sozinho quando o Windows liga.
+Na janela de acesso, passe o mouse no topo da tela para abrir a barra. Nela ficam:
+
+- **Arquivos**: navegue pelas pastas do outro computador, baixe arquivos (eles vão para `Downloads\E-System`) e envie arquivos pelo botão ou arrastando para a janela;
+- **Ctrl+Alt+Del**: para a tela de login e de bloqueio;
+- o tamanho da tela e o botão de desconectar.
+
+### UAC, tela de bloqueio e computador reiniciado
+
+O instalador coloca um **serviço do Windows** ("E-System Remote Access"), que roda como SYSTEM, igual ao AnyDesk e ao RustDesk.
+Por isso a instalação pede permissão de administrador. O serviço abre o atendimento dos acessos na tela que está no monitor. Assim, dá para:
+
+- clicar em **Sim** nas janelas do UAC (administrador);
+- desbloquear o computador digitando a senha do Windows;
+- acessar depois de **reiniciar**, antes de alguém entrar no Windows.
+
+Quando o outro computador está numa dessas telas, aparece um aviso amarelo no canto da janela de acesso.
+
+Quando você fecha a janela do app, ele continua na bandeja, perto do relógio. Os acessos são atendidos pelo serviço, mesmo com o app fechado.
 
 ## 1. Instalar o servidor na Oracle Cloud
 
@@ -41,16 +58,17 @@ Quando você fecha a janela, o programa continua na bandeja, perto do relógio, 
    `ESYSTEM_SERVER` com o IP da VM (por exemplo `150.230.10.20`).
 2. Abra **Actions › Instalador do Windows › Run workflow**. Ele também roda sozinho a cada alteração no código.
 3. Quando terminar, baixe o instalador em **Releases › E-System Remote Access (última versão)**:
-   `E-System-Remote-Access-Setup-1.0.0.exe`.
+   `E-System-Remote-Access-Setup.exe`. Ele só é publicado lá se passar no teste automático no Windows
+   (acesso, mouse, arquivos e tela bloqueada).
 
 Se você instalar o app antes de configurar o servidor, a barra de baixo mostra *Servidor não configurado*.
 
 ## Limites conhecidos
 
 - Ele mostra só o **monitor principal** do computador acessado.
-- O Windows não deixa um programa comum controlar telas de administrador, como a confirmação do UAC e a tela de bloqueio.
 - O Windows local fica com algumas teclas, como `Alt+Tab` e a tecla Windows, e elas não chegam ao computador acessado.
-- Ainda não tem transferência de arquivos, chat nem áudio.
+- A imagem é capturada por GDI (cerca de 20 quadros por segundo), então vídeo e jogos ficam travados. Para trabalho e suporte, funciona bem.
+- Ainda não tem chat nem áudio.
 - A conexão com o servidor não é criptografada (`ws://`). A imagem e o controle são criptografados pelo WebRTC.
 
 ## Rodar em desenvolvimento

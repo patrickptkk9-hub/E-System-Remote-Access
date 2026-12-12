@@ -14,6 +14,14 @@
     fit: s('<path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/><path d="M9 9l-3-3M15 9l3-3M9 15l-3 3M15 15l3 3"/>'),
     desktop: s('<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>'),
     laptop: s('<rect x="4" y="4" width="16" height="11" rx="1.5"/><path d="M2 19h20"/>'),
+    folder: s('<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'),
+    file: s('<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>'),
+    drive: s('<rect x="3" y="13" width="18" height="7" rx="2"/><path d="M5 13l2-8h10l2 8M7 17h.01"/>'),
+    download: s('<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>'),
+    upload: s('<path d="M12 21V9M7 14l5-5 5 5M5 3h14"/>'),
+    up: s('<path d="M12 19V5M5 12l7-7 7 7"/>'),
+    files: s('<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 11v5M9.5 13.5l2.5 2.5 2.5-2.5"/>'),
+    keyboard: s('<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>'),
     close: s('<path d="M18 6L6 18M6 6l12 12"/>'),
   };
 })();

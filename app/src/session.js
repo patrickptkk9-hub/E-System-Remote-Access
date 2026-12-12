@@ -89,7 +89,15 @@ async function onOffer(data) {
   pc = new RTCPeerConnection({ iceServers: info.iceServers });
   pc.onicecandidate = (ev) => { if (ev.candidate) api.sessionSend({ k: 'ice', cand: ev.candidate.toJSON() }); };
   pc.ontrack = (ev) => { video.srcObject = ev.streams[0] || new MediaStream([ev.track]); };
-  pc.ondatachannel = (ev) => { dc = ev.channel; };
+  pc.ondatachannel = (ev) => {
+    if (ev.channel.label === 'files') { if (window.onFilesChannel) window.onFilesChannel(ev.channel); return; }
+    dc = ev.channel;
+    dc.onmessage = (m) => {
+      let msg;
+      try { msg = JSON.parse(m.data); } catch { return; }
+      if (msg.t === 'desktop') showDesktop(msg.name);
+    };
+  };
   pc.onconnectionstatechange = () => {
     if (pc.connectionState === 'connected' && !connected) {
       connected = true;
@@ -211,7 +219,7 @@ video.addEventListener('mousedown', (e) => {
   send({ e: 'mm', x: p.x, y: p.y });
   send({ e: 'md', b: e.button });
 });
-window.addEventListener('mouseup', (e) => { if (connected) send({ e: 'mu', b: e.button }); });
+window.addEventListener('mouseup', (e) => { if (connected && !inFiles(e)) send({ e: 'mu', b: e.button }); });
 video.addEventListener('contextmenu', (e) => e.preventDefault());
 video.addEventListener('auxclick', (e) => e.preventDefault());
 video.addEventListener('wheel', (e) => {
@@ -222,13 +230,22 @@ video.addEventListener('wheel', (e) => {
   if (dy || dx) send({ e: 'wh', dy, dx });
 }, { passive: false });
 
+function showDesktop(name) {
+  const badge = $('#deskBadge');
+  const secure = name && name.toLowerCase() !== 'default';
+  badge.hidden = !secure;
+  if (secure) badge.textContent = 'Tela segura do Windows (UAC, bloqueio ou login)';
+}
+$('#cadBtn').addEventListener('click', () => { send({ e: 'cad' }); video.focus(); });
+
+const inFiles = (e) => e.target && e.target.closest && e.target.closest('#files');
 window.addEventListener('keydown', (e) => {
-  if (!connected || !$('#overlay').hidden) return;
+  if (!connected || !$('#overlay').hidden || inFiles(e)) return;
   e.preventDefault();
   send({ e: 'kd', code: e.code, key: e.key });
 });
 window.addEventListener('keyup', (e) => {
-  if (!connected || !$('#overlay').hidden) return;
+  if (!connected || !$('#overlay').hidden || inFiles(e)) return;
   e.preventDefault();
   send({ e: 'ku', code: e.code, key: e.key });
 });

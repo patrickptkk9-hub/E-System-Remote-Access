@@ -117,13 +117,14 @@ function renderStatus(s) {
   disc.hidden = true;
   if (s.hostSessions.length) {
     dot.classList.add('on');
-    text.textContent = `Em uso remoto por ${s.hostSessions.map((x) => formatId(x.viewerId)).join(', ')}`;
+    text.textContent = `Em uso remoto por ${s.hostSessions.map((x) => formatId(x.label || x.viewerId)).join(', ')}`;
     disc.hidden = false;
     return;
   }
   switch (s.status) {
     case 'ready': dot.classList.add('on'); text.textContent = 'Pronto'; break;
     case 'connecting': dot.classList.add('wait'); text.textContent = 'Conectando ao servidor…'; break;
+    case 'service-wait': dot.classList.add('wait'); text.textContent = 'Aguardando o serviço do E-System…'; break;
     case 'noserver': dot.classList.add('err'); text.textContent = 'Servidor não configurado (veja o README do projeto)'; break;
     default: dot.classList.add('err'); text.textContent = 'Sem conexão com o servidor. Tentando de novo…';
   }

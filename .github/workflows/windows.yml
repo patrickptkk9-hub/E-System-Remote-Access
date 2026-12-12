@@ -24,6 +24,17 @@ jobs:
       - name: Instalar dependências
         run: npm ci
 
+      - name: Compilar o agente e o serviço (C#)
+        shell: pwsh
+        run: |
+          $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+          New-Item -ItemType Directory -Force native\bin | Out-Null
+          & $csc /nologo /target:exe /platform:x64 /optimize /out:native\bin\esystem-agent.exe /r:System.Drawing.dll native\agent.cs
+          if ($LASTEXITCODE) { exit 1 }
+          & $csc /nologo /target:exe /platform:x64 /optimize /out:native\bin\esystem-service.exe /r:System.ServiceProcess.dll native\service.cs
+          if ($LASTEXITCODE) { exit 1 }
+          Get-ChildItem native\bin
+
       - name: Endereço do servidor
         shell: bash
         env:
@@ -36,25 +47,61 @@ jobs:
             echo "::warning::Variável ESYSTEM_SERVER não definida: o app vai abrir como 'Servidor não configurado'. Veja o README."
           fi
 
-      - name: Testar mouse (SendInput)
-        continue-on-error: true
-        run: node test/input-windows.js
-
       - name: Gerar instalador
         run: npx electron-builder --win --x64 --publish never
 
       - uses: actions/upload-artifact@v4
         with:
           name: E-System-Remote-Access-Setup
-          path: app/dist/*.exe
+          path: app/dist/E-System-Remote-Access-Setup.exe
+
+      # ---------- teste de verdade no Windows ----------
+      - name: Testar - servidor local
+        shell: pwsh
+        working-directory: server
+        run: |
+          npm ci
+          Start-Process node -ArgumentList 'server.js' -WindowStyle Hidden
+          New-Item -ItemType Directory -Force "$env:ProgramData\E-System\host" | Out-Null
+          '{ "server": "127.0.0.1" }' | Set-Content -Encoding ascii "$env:ProgramData\E-System\host\esystem.json"
+
+      - name: Testar - instalar o app
+        shell: pwsh
+        run: |
+          Start-Process dist\E-System-Remote-Access-Setup.exe -ArgumentList '/S' -Wait
+          Start-Sleep 15
+          Get-Service ESystemRemoteAccess | Format-List Name, Status, StartType
+          Get-ChildItem "$env:ProgramFiles\E-System Remote Access\resources\native"
+
+      - name: Testar - acesso, mouse, arquivos e tela bloqueada
+        id: e2e
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          pip install --quiet playwright websocket-client
+          python test\e2e-windows.py
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: teste-telas
+          path: app/e2e-*.png
+          if-no-files-found: ignore
 
       - name: Publicar na página de downloads
+        if: steps.e2e.outcome == 'success'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete ultima-versao --yes --cleanup-tag || true
-          gh release create ultima-versao dist/*.exe \
+          gh release create ultima-versao dist/E-System-Remote-Access-Setup.exe \
             --target "$GITHUB_SHA" \
             --title "E-System Remote Access (última versão)" \
-            --notes "Instalador gerado automaticamente a partir do commit $GITHUB_SHA."
+            --notes "Instalador gerado e testado automaticamente no Windows a partir do commit $GITHUB_SHA."
+
+      - name: Falhou no teste
+        if: steps.e2e.outcome != 'success'
+        run: |
+          echo "::error::O teste no Windows falhou; o instalador não foi publicado em Releases (está nos artefatos)."
+          exit 1

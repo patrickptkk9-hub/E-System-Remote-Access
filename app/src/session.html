@@ -8,31 +8,64 @@
   <style>
     body { background: #000; }
     .bar {
-      position: fixed; top: 0; left: 50%; transform: translate(-50%, -30px);
-      display: flex; align-items: center; gap: 8px;
+      position: fixed; top: 0; left: 50%; transform: translate(-50%, -34px);
+      display: flex; align-items: center; gap: 6px;
       background: var(--header); border: 1px solid var(--border-strong); border-top: none;
       border-radius: 0 0 10px 10px; padding: 6px 10px; z-index: 10;
       transition: transform .15s ease; box-shadow: var(--shadow);
     }
     .bar.show, .bar:hover { transform: translate(-50%, 0); }
-    .bar .title { font-size: 13px; font-weight: 600; margin-right: 6px; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .bar .toggle { height: 28px; font-size: 12.5px; }
-    .bar .btn { height: 28px; font-size: 12.5px; padding: 0 10px; }
+    .bar .title { font-size: 13px; font-weight: 600; margin-right: 6px; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .bar .toggle { height: 28px; font-size: 12.5px; padding: 0 10px; white-space: nowrap; flex: none; }
+    .bar .btn { height: 28px; font-size: 12.5px; padding: 0 10px; flex: none; }
+    .bar .sep { width: 1px; height: 20px; background: var(--border); margin: 0 2px; }
     .bar-handle { position: fixed; top: 0; left: 0; right: 0; height: 6px; z-index: 9; }
+    .desk-badge { position: fixed; left: 10px; bottom: 10px; z-index: 9; font-size: 12px; background: #e3b341; color: #1b1300; padding: 4px 10px; border-radius: 6px; font-weight: 600; }
     #stage { position: fixed; inset: 0; overflow: auto; background: #000; }
     #stage.fit { overflow: hidden; }
     video { display: block; outline: none; cursor: default; }
     #stage.fit video { width: 100%; height: 100%; object-fit: contain; }
     #stage.original video { margin: 0 auto; }
-    .overlay {
-      position: fixed; inset: 0; display: grid; place-items: center;
-      background: var(--bg); z-index: 20;
-    }
+    .overlay { position: fixed; inset: 0; display: grid; place-items: center; background: var(--bg); z-index: 20; }
     .overlay .modal { width: 340px; }
     .overlay .row { display: flex; align-items: center; gap: 6px; margin-top: 10px; font-size: 12.5px; color: var(--muted); }
     .spinner { width: 28px; height: 28px; border: 3px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.9s linear infinite; margin: 6px auto 12px; }
     @keyframes spin { to { transform: rotate(360deg); } }
     .center { text-align: center; }
+
+    /* painel de arquivos */
+    .files {
+      position: fixed; top: 0; right: 0; bottom: 0; width: 400px; max-width: 90vw; z-index: 15;
+      background: var(--header); border-left: 1px solid var(--border-strong); box-shadow: var(--shadow);
+      display: flex; flex-direction: column; color: var(--text);
+    }
+    .files-head { display: flex; align-items: center; gap: 8px; padding: 12px; border-bottom: 1px solid var(--border); font-weight: 600; }
+    .files-head .mini { margin-left: auto; }
+    .files-path { display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-bottom: 1px solid var(--border); font-size: 12.5px; color: var(--muted); }
+    .files-path span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .files-head svg { width: 17px; height: 17px; color: var(--accent); }
+    .files-foot .btn { justify-content: center; }
+    .files-list { flex: 1; overflow-y: auto; }
+    .frow { display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 8px 0 12px; border-bottom: 1px solid var(--border); cursor: default; font-size: 13px; }
+    .frow:hover { background: var(--panel-hover); }
+    .frow .ic { color: var(--accent); flex: none; }
+    .frow .ic svg, .frow .mini svg { width: 15px; height: 15px; }
+    .frow .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .frow .sz { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+    .frow.dir { cursor: pointer; }
+    .files-msg { padding: 14px 12px; color: var(--muted); font-size: 13px; }
+    .files-foot { border-top: 1px solid var(--border); padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+    .files-foot .hint { font-size: 12px; color: var(--muted); }
+    .transfers { max-height: 180px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+    .tr { font-size: 12px; }
+    .tr .tn { display: flex; gap: 6px; align-items: center; }
+    .tr .tn b { flex: 1; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .tr .tn a { color: var(--accent); cursor: pointer; }
+    .tr .pb { height: 4px; background: var(--border); border-radius: 2px; margin-top: 4px; overflow: hidden; }
+    .tr .pb div { height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+    .tr.done .pb div { background: var(--ok); }
+    .tr.err .pb div { background: var(--danger); width: 100% !important; }
+    .drop { position: fixed; inset: 12px; border: 2px dashed var(--accent); border-radius: 14px; background: rgba(30,155,255,.12); z-index: 30; display: grid; place-items: center; color: #fff; font-size: 18px; font-weight: 600; pointer-events: none; }
   </style>
 </head>
 <body>
@@ -43,8 +76,25 @@
     <span class="title" id="title"></span>
     <button class="toggle" data-view="original"><span data-icon="image"></span>Original (100%)</button>
     <button class="toggle" data-view="fit"><span data-icon="fit"></span>Ajustar à janela</button>
+    <span class="sep"></span>
+    <button class="toggle" id="filesBtn"><span data-icon="files"></span>Arquivos</button>
+    <button class="toggle" id="cadBtn" title="Envia Ctrl+Alt+Del (tela de bloqueio/login)"><span data-icon="keyboard"></span>Ctrl+Alt+Del</button>
     <button class="btn danger" id="disconnect">Desconectar</button>
   </div>
+  <div class="desk-badge" id="deskBadge" hidden></div>
+
+  <div class="files" id="files" hidden>
+    <div class="files-head"><span data-icon="files"></span><span id="filesTitle">Arquivos</span><button class="mini" id="filesClose" title="Fechar"></button></div>
+    <div class="files-path"><button class="mini" id="filesUp" title="Voltar"></button><span id="filesPath"></span></div>
+    <div class="files-list" id="filesList"></div>
+    <div class="files-foot">
+      <button class="btn" id="uploadBtn"><span data-icon="upload"></span>Enviar arquivos para cá</button>
+      <div class="hint" id="uploadHint">Ou arraste arquivos para a janela. Os arquivos baixados vão para a pasta Downloads\E-System.</div>
+      <div class="transfers" id="transfers"></div>
+    </div>
+    <input type="file" id="fileInput" multiple hidden>
+  </div>
+  <div class="drop" id="drop" hidden>Solte para enviar ao outro computador</div>
 
   <div class="overlay" id="overlay">
     <div class="modal" id="box"></div>
@@ -52,5 +102,6 @@
 
   <script src="icons.js"></script>
   <script src="session.js"></script>
+  <script src="session-files.js"></script>
 </body>
 </html>

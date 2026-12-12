@@ -1,6 +1,6 @@
 {
   "name": "e-system-remote-access",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "E-System Remote Access - acesso remoto simples",
   "main": "src/main.js",
   "scripts": {
@@ -37,17 +37,19 @@
         }
       ],
       "icon": "build/icon.ico",
-      "artifactName": "E-System-Remote-Access-Setup-${version}.exe"
+      "artifactName": "E-System-Remote-Access-Setup.exe"
     },
     "nsis": {
       "oneClick": true,
-      "perMachine": false,
+      "perMachine": true,
       "shortcutName": "E-System Remote Access",
       "uninstallDisplayName": "E-System Remote Access",
       "installerIcon": "build/icon.ico",
       "uninstallerIcon": "build/icon.ico",
       "runAfterFinish": true,
-      "deleteAppDataOnUninstall": false
+      "deleteAppDataOnUninstall": false,
+      "allowElevation": true,
+      "include": "build/installer.nsh"
     },
     "linux": {
       "target": [
@@ -55,6 +57,15 @@
       ],
       "icon": "build/icon.png",
       "category": "Network"
-    }
+    },
+    "extraResources": [
+      {
+        "from": "native/bin",
+        "to": "native",
+        "filter": [
+          "*.exe"
+        ]
+      }
+    ]
   }
 }

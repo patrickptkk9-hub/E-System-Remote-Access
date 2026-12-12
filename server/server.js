@@ -79,6 +79,16 @@ wss.on('connection', (ws, req) => {
       case 'hello': {
         const key = String(m.key || '').slice(0, 100);
         if (key.length < 16) return;
+        if (m.viewer) {
+          // janela do app quando o serviço do Windows é quem atende os acessos:
+          // recebe um ID temporário só para conectar em outros computadores
+          let vid;
+          do { vid = 'v' + crypto.randomBytes(6).toString('hex'); } while (online.has(vid));
+          ws.peerId = vid;
+          online.set(vid, ws);
+          send(ws, { t: 'welcome', id: vid, ice: iceServers, signup: ALLOW_SIGNUP });
+          break;
+        }
         let id = /^\d{9}$/.test(m.id || '') ? m.id : null;
         if (id && ids[id] && ids[id] !== key) id = null;
         if (!id) id = newId();
