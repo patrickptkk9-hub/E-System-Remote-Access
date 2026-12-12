@@ -105,6 +105,10 @@ async def main():
 
     viewer.kill()
     print('RESULTADO:', json.dumps(results, ensure_ascii=False))
+    hl = os.path.join(PD, 'E-System', 'host.log')
+    if os.path.exists(hl):
+        print('--- host.log ---')
+        print(open(hl, encoding='utf-8', errors='replace').read()[-3000:])
     log = os.path.join(PD, 'E-System', 'service.log')
     if os.path.exists(log):
         print(open(log, encoding='utf-8', errors='replace').read()[-3000:])

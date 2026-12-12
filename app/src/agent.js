@@ -66,6 +66,7 @@ class Agent extends EventEmitter {
       this.buf = this.buf.subarray(4 + len);
       if (type === 1) this.emit('frame', Buffer.from(payload));
       else if (type === 2) this.emit('desktop', payload.toString('utf8'));
+      else if (type === 3) this.emit('log', payload.toString('utf8'));
     }
   }
 

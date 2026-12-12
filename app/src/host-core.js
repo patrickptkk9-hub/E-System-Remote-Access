@@ -134,7 +134,12 @@ module.exports = function createHostCore({ store, conn, hostContents, systemMode
     if (msg && sessions.has(msg.sid)) conn.send({ t: 'signal', to: viewerId, data: msg });
   });
   ipcMain.on('host-ended', (_e, sid) => end(sid));
-  ipcMain.on('input', (_e, sid, evt) => { if (sessions.has(sid)) agent.handle(evt); });
+  let inputCount = 0;
+  ipcMain.on('input', (_e, sid, evt) => {
+    if (!sessions.has(sid)) return;
+    if (inputCount++ < 3) agent.emit('log', `entrada recebida: ${JSON.stringify(evt)}`);
+    agent.handle(evt);
+  });
   ipcMain.on('capture-start', (_e, fps, quality) => agent.startCapture(fps, quality));
 
   ipcMain.handle('file-op', async (_e, sid, op) => {

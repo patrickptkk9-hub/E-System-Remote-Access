@@ -63,7 +63,7 @@ static class Agent
         if (name != threadDesktop)
         {
             if (SetThreadDesktop(h)) threadDesktop = name;
-            else { CloseDesktop(h); return threadDesktop ?? ""; }
+            else { Log("SetThreadDesktop(" + name + ") falhou, erro " + Marshal.GetLastWin32Error()); CloseDesktop(h); return threadDesktop ?? ""; }
             // o handle antigo fica com a thread; não fechamos o que está em uso
         }
         else CloseDesktop(h);
@@ -88,7 +88,17 @@ static class Agent
     }
 
     // ---------- entrada ----------
-    static void Send(INPUT i) { SendInput(1, new INPUT[] { i }, Marshal.SizeOf(typeof(INPUT))); }
+    static int sendFailures;
+    static void Send(INPUT i)
+    {
+        uint n = SendInput(1, new INPUT[] { i }, Marshal.SizeOf(typeof(INPUT)));
+        if (n == 0 && sendFailures++ < 20) Log("SendInput falhou, erro " + Marshal.GetLastWin32Error() + ", desktop " + threadDesktop);
+    }
+    static void Log(string msg)
+    {
+        var b = Encoding.UTF8.GetBytes(msg);
+        Emit(3, b, b.Length);
+    }
     static INPUT Mouse(int dx, int dy, uint data, uint flags)
     {
         var i = new INPUT(); i.type = 0; i.u.mi.dx = dx; i.u.mi.dy = dy; i.u.mi.mouseData = data; i.u.mi.dwFlags = flags; return i;
@@ -234,6 +244,7 @@ static class Agent
     {
         SetProcessDPIAware();
         stdout = Console.OpenStandardOutput();
+        Log("agente iniciado");
 
         if (args.Length > 0 && args[0] == "--test-capture")
         {
@@ -272,7 +283,7 @@ static class Agent
                     case "s": capturing = false; break;
                 }
             }
-            catch (Exception) { threadDesktop = null; }
+            catch (Exception e) { Log("comando '" + line + "': " + e.Message); threadDesktop = null; }
         }
         capturing = false;
         return 0;

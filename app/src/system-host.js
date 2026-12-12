@@ -4,6 +4,7 @@
 // a senha que este processo informa pela conversa local.
 const { app, BrowserWindow, powerSaveBlocker } = require('electron');
 const path = require('path');
+const fs = require('fs');
 const createStore = require('./store');
 const ServerConn = require('./server-conn');
 const createHostCore = require('./host-core');
@@ -51,6 +52,15 @@ module.exports = function startSystemHost() {
     hostWin.webContents.on('render-process-gone', () => {
       if (!hostWin.isDestroyed()) hostWin.reload();
     });
+    const logFile = path.join(localApi.dataDir(), 'host.log');
+    const log = (msg) => {
+      try {
+        if (fs.existsSync(logFile) && fs.statSync(logFile).size > 512 * 1024) fs.unlinkSync(logFile);
+        fs.appendFileSync(logFile, `${new Date().toISOString()} ${msg}\n`);
+      } catch {}
+    };
+    agent.on('log', (m) => log('agente: ' + m));
+    agent.on('desktop', (d) => log('área de trabalho: ' + d));
     agent.start();
     api = localApi.serve({
       getState: state,
