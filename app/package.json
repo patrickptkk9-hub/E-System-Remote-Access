@@ -1,0 +1,60 @@
+{
+  "name": "e-system-remote-access",
+  "version": "1.0.0",
+  "description": "E-System Remote Access - acesso remoto simples",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win --x64 --publish never"
+  },
+  "author": "E-System",
+  "license": "MIT",
+  "dependencies": {
+    "ws": "^8.23.2"
+  },
+  "devDependencies": {
+    "electron": "^33.4.11",
+    "electron-builder": "^25.1.8"
+  },
+  "productName": "E-System Remote Access",
+  "build": {
+    "appId": "com.esystem.remoteaccess",
+    "productName": "E-System Remote Access",
+    "executableName": "E-System-Remote-Access",
+    "files": [
+      "src/**",
+      "build/icon.*",
+      "config.json",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "artifactName": "E-System-Remote-Access-Setup-${version}.exe"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "shortcutName": "E-System Remote Access",
+      "uninstallDisplayName": "E-System Remote Access",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "icon": "build/icon.png",
+      "category": "Network"
+    }
+  }
+}

@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob: mediastream:">
+  <title>E-System Remote Access</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app">
+    <div class="titlebar">E-System Remote Access</div>
+
+    <div class="header">
+      <div class="logo">E</div>
+      <div class="brand">E-System</div>
+      <div class="spacer"></div>
+      <button class="icon-btn" data-theme-btn="dark" title="Tema escuro"></button>
+      <button class="icon-btn" data-theme-btn="light" title="Tema claro"></button>
+      <button class="icon-btn" data-theme-btn="system" title="Tema do sistema"></button>
+      <div id="accountArea"></div>
+    </div>
+
+    <div class="content">
+      <div class="connect-row">
+        <input id="peerId" type="text" placeholder="Digite o ID do computador" maxlength="11" autocomplete="off" spellcheck="false">
+        <button class="btn" id="connectBtn">Conectar</button>
+      </div>
+
+      <div class="cards">
+        <div class="card">
+          <div class="card-top">ID deste computador</div>
+          <div class="card-main">
+            <div class="card-value" id="myId">— — —</div>
+            <button class="mini" id="copyId" title="Copiar ID"></button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-top">Senha <a id="permLink">Criar senha permanente</a></div>
+          <div class="card-main">
+            <div class="card-value small" id="myPass"></div>
+            <button class="mini" id="copyPass" title="Copiar senha"></button>
+            <button class="mini" id="newPass" title="Gerar nova senha"></button>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-title">Tamanho da tela</div>
+      <div class="toggle-row">
+        <button class="toggle" data-view="original"><span data-icon="image"></span>Original (100%)</button>
+        <button class="toggle" data-view="fit"><span data-icon="fit"></span>Ajustar à janela</button>
+      </div>
+
+      <div class="section-title">Histórico <a id="sourceLink">Código-fonte</a></div>
+      <div class="history" id="history"></div>
+    </div>
+
+    <div class="statusbar">
+      <span class="dot" id="statusDot"></span>
+      <span id="statusText">Iniciando…</span>
+      <button class="btn danger" id="hostDisconnect" hidden>Desconectar</button>
+    </div>
+  </div>
+
+  <script src="icons.js"></script>
+  <script src="home.js"></script>
+  <script src="host.js"></script>
+</body>
+</html>

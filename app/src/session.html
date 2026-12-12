@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob: mediastream:">
+  <title>E-System Remote Access</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    body { background: #000; }
+    .bar {
+      position: fixed; top: 0; left: 50%; transform: translate(-50%, -30px);
+      display: flex; align-items: center; gap: 8px;
+      background: var(--header); border: 1px solid var(--border-strong); border-top: none;
+      border-radius: 0 0 10px 10px; padding: 6px 10px; z-index: 10;
+      transition: transform .15s ease; box-shadow: var(--shadow);
+    }
+    .bar.show, .bar:hover { transform: translate(-50%, 0); }
+    .bar .title { font-size: 13px; font-weight: 600; margin-right: 6px; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .bar .toggle { height: 28px; font-size: 12.5px; }
+    .bar .btn { height: 28px; font-size: 12.5px; padding: 0 10px; }
+    .bar-handle { position: fixed; top: 0; left: 0; right: 0; height: 6px; z-index: 9; }
+    #stage { position: fixed; inset: 0; overflow: auto; background: #000; }
+    #stage.fit { overflow: hidden; }
+    video { display: block; outline: none; cursor: default; }
+    #stage.fit video { width: 100%; height: 100%; object-fit: contain; }
+    #stage.original video { margin: 0 auto; }
+    .overlay {
+      position: fixed; inset: 0; display: grid; place-items: center;
+      background: var(--bg); z-index: 20;
+    }
+    .overlay .modal { width: 340px; }
+    .overlay .row { display: flex; align-items: center; gap: 6px; margin-top: 10px; font-size: 12.5px; color: var(--muted); }
+    .spinner { width: 28px; height: 28px; border: 3px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.9s linear infinite; margin: 6px auto 12px; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .center { text-align: center; }
+  </style>
+</head>
+<body>
+  <div id="stage" class="fit"><video id="video" autoplay playsinline muted tabindex="0"></video></div>
+
+  <div class="bar-handle" id="barHandle"></div>
+  <div class="bar" id="bar">
+    <span class="title" id="title"></span>
+    <button class="toggle" data-view="original"><span data-icon="image"></span>Original (100%)</button>
+    <button class="toggle" data-view="fit"><span data-icon="fit"></span>Ajustar à janela</button>
+    <button class="btn danger" id="disconnect">Desconectar</button>
+  </div>
+
+  <div class="overlay" id="overlay">
+    <div class="modal" id="box"></div>
+  </div>
+
+  <script src="icons.js"></script>
+  <script src="session.js"></script>
+</body>
+</html>

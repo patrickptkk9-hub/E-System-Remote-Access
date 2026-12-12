@@ -1,0 +1,60 @@
+name: Instalador do Windows
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Endereço do servidor
+        shell: bash
+        env:
+          ESYSTEM_SERVER: ${{ vars.ESYSTEM_SERVER }}
+        run: |
+          if [ -n "$ESYSTEM_SERVER" ]; then
+            echo "{ \"server\": \"$ESYSTEM_SERVER\" }" > config.json
+            echo "Servidor: $ESYSTEM_SERVER"
+          else
+            echo "::warning::Variável ESYSTEM_SERVER não definida: o app vai abrir como 'Servidor não configurado'. Veja o README."
+          fi
+
+      - name: Testar mouse (SendInput)
+        continue-on-error: true
+        run: node test/input-windows.js
+
+      - name: Gerar instalador
+        run: npx electron-builder --win --x64 --publish never
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: E-System-Remote-Access-Setup
+          path: app/dist/*.exe
+
+      - name: Publicar na página de downloads
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete ultima-versao --yes --cleanup-tag || true
+          gh release create ultima-versao dist/*.exe \
+            --target "$GITHUB_SHA" \
+            --title "E-System Remote Access (última versão)" \
+            --notes "Instalador gerado automaticamente a partir do commit $GITHUB_SHA."

@@ -1,0 +1,45 @@
+const { contextBridge, ipcRenderer } = require('electron');
+
+function on(channel) {
+  return (cb) => {
+    const fn = (_e, data) => cb(data);
+    ipcRenderer.on(channel, fn);
+    return () => ipcRenderer.removeListener(channel, fn);
+  };
+}
+
+contextBridge.exposeInMainWorld('esys', {
+  // tela inicial
+  getState: () => ipcRenderer.invoke('state'),
+  onState: on('state'),
+  refreshPassword: () => ipcRenderer.send('refresh-password'),
+  setPermPassword: (p) => ipcRenderer.invoke('set-perm-password', p),
+  setTheme: (t) => ipcRenderer.send('set-theme', t),
+  setViewStyle: (v) => ipcRenderer.send('set-view-style', v),
+  connect: (id) => ipcRenderer.send('connect', id),
+  renameHistory: (id, name) => ipcRenderer.send('history-rename', id, name),
+  setHistoryKind: (id, kind) => ipcRenderer.send('history-kind', id, kind),
+  removeHistory: (id) => ipcRenderer.send('history-remove', id),
+  login: (u, p, create) => ipcRenderer.invoke('login', u, p, create),
+  logout: () => ipcRenderer.send('logout'),
+  openSource: () => ipcRenderer.send('open-source'),
+
+  // computador acessado
+  onHostStart: on('host-start'),
+  onHostSignal: on('host-signal'),
+  onHostStop: on('host-stop'),
+  screenSource: () => ipcRenderer.invoke('screen-source'),
+  hostInfo: () => ipcRenderer.invoke('host-info'),
+  hostSend: (viewerId, data) => ipcRenderer.send('host-send', viewerId, data),
+  hostEnded: (sid) => ipcRenderer.send('host-ended', sid),
+  hostDisconnect: (sid) => ipcRenderer.send('host-disconnect', sid),
+  input: (sid, evt) => ipcRenderer.send('input', sid, evt),
+
+  // janela da sessão
+  sessionInfo: () => ipcRenderer.invoke('session-info'),
+  sessionSend: (data) => ipcRenderer.send('session-send', data),
+  onSignal: on('signal'),
+  onViewStyle: on('view-style'),
+  sessionConnected: (info) => ipcRenderer.send('session-connected', info),
+  forgetPassword: () => ipcRenderer.send('session-forget-password'),
+});
