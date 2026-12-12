@@ -39,29 +39,40 @@ Quando o outro computador está numa dessas telas, aparece um aviso amarelo no c
 
 Quando você fecha a janela do app, ele continua na bandeja, perto do relógio. Os acessos são atendidos pelo serviço, mesmo com o app fechado.
 
-## 1. Instalar o servidor na Oracle Cloud
+## Servidor
 
-1. Crie uma VM **Ubuntu** (a gratuita serve) e entre nela por SSH.
-2. Rode:
+O servidor roda de graça na **Cloudflare** (Workers + Durable Objects), em
+`https://esystem-server.patrickptkk9.workers.dev`. Ele é publicado sozinho pela Cloudflare
+a cada alteração na pasta `server-cloudflare/`. O app já vem com esse endereço em `app/config.json`.
 
-   ```bash
-   curl -fsSL https://raw.githubusercontent.com/patrickptkk9-hub/E-System-Remote-Access/main/server/instalar.sh | sudo bash
-   ```
+Abra o endereço no navegador: se aparecer *servidor ok*, está funcionando.
 
-3. No painel da Oracle, abra as portas que o script mostra no final, em *Rede › VCN › Lista de segurança › Regras de entrada*:
-   `TCP 21200`, `TCP 3478`, `UDP 3478` e `UDP 50000-50100`.
-4. Abra `http://IP-DA-VM:21200` no navegador. Se aparecer *servidor ok*, está funcionando.
+### TURN (opcional)
 
-## 2. Gerar o instalador com o endereço do servidor
+Na maioria das redes, os dois computadores se conectam direto. Em algumas redes mais fechadas
+(por exemplo, certas operadoras de 4G), é preciso passar por um TURN. Para ligar o TURN da Cloudflare,
+que é grátis até 1.000 GB por mês:
 
-1. No GitHub, abra **Settings › Secrets and variables › Actions › Variables** e crie a variável
-   `ESYSTEM_SERVER` com o IP da VM (por exemplo `150.230.10.20`).
-2. Abra **Actions › Instalador do Windows › Run workflow**. Ele também roda sozinho a cada alteração no código.
-3. Quando terminar, baixe o instalador em **Releases › E-System Remote Access (última versão)**:
-   `E-System-Remote-Access-Setup.exe`. Ele só é publicado lá se passar no teste automático no Windows
-   (acesso, mouse, arquivos e tela bloqueada).
+1. No painel da Cloudflare, abra **Realtime › TURN Server** e crie uma chave (TURN key).
+2. Em **Workers & Pages › esystem-server › Settings › Variables and Secrets**, adicione dois segredos:
+   `TURN_KEY_ID` (o ID da chave) e `TURN_KEY_TOKEN` (o token da chave).
 
-Se você instalar o app antes de configurar o servidor, a barra de baixo mostra *Servidor não configurado*.
+### Outra opção: servidor próprio
+
+A pasta `server/` tem a versão para uma VM Linux, como a Oracle Cloud. Ela vem com TURN próprio:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/patrickptkk9-hub/E-System-Remote-Access/main/server/instalar.sh | sudo bash
+```
+
+Para usar essa versão, troque o endereço em `app/config.json` pelo IP da VM, ou crie no GitHub a variável
+`ESYSTEM_SERVER` em *Settings › Secrets and variables › Actions › Variables*.
+
+## Instalador
+
+A cada alteração, o GitHub Actions gera o instalador e testa num Windows de verdade:
+acesso, mouse, arquivos e tela bloqueada. Se passar, ele publica em
+**Releases › E-System Remote Access (última versão)**: `E-System-Remote-Access-Setup.exe`.
 
 ## Limites conhecidos
 
