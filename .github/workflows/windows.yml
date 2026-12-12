@@ -71,7 +71,9 @@ jobs:
           Start-Process dist\E-System-Remote-Access-Setup.exe -ArgumentList '/S' -Wait
           Start-Sleep 15
           Get-Service ESystemRemoteAccess | Format-List Name, Status, StartType
-          Get-ChildItem "$env:ProgramFiles\E-System Remote Access\resources\native"
+          $svc = (Get-CimInstance Win32_Service -Filter "Name='ESystemRemoteAccess'").PathName
+          Write-Output "serviço: $svc"
+          Get-Content "$env:ProgramData\E-System\service.log" -ErrorAction SilentlyContinue
 
       - name: Testar - acesso, mouse, arquivos e tela bloqueada
         id: e2e

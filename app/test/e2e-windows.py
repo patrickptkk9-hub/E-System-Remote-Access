@@ -38,7 +38,9 @@ async def main():
     print('processo do host:', owner)
     results['host_como_system'] = 'SYSTEM' in owner
 
-    exe = os.path.join(os.environ['ProgramFiles'], 'E-System Remote Access', 'E-System-Remote-Access.exe')
+    svc = ps("(Get-CimInstance Win32_Service -Filter \"Name='ESystemRemoteAccess'\").PathName").strip('"')
+    exe = os.path.abspath(os.path.join(os.path.dirname(svc), '..', '..', 'E-System-Remote-Access.exe'))
+    print('app instalado em:', exe)
     env = dict(os.environ, ESYSTEM_PROFILE=os.path.join(os.environ['TEMP'], 'esys-viewer'), ESYSTEM_SERVER='127.0.0.1')
     viewer = subprocess.Popen([exe, '--remote-debugging-port=9302'], env=env)
     time.sleep(8)
