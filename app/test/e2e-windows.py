@@ -75,6 +75,8 @@ async def main():
         await asyncio.sleep(1.5)
         pos = ps('Add-Type -AssemblyName System.Windows.Forms; $p=[System.Windows.Forms.Cursor]::Position; $s=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds; "$($p.X) $($p.Y) $($s.Width) $($s.Height)"')
         print('cursor:', pos)
+        print('ponto no vídeo:', await ses.evaluate(f"JSON.stringify(videoPoint({{clientX: {box['x'] + box['w'] * 0.3}, clientY: {box['y'] + box['h'] * 0.6}}}))"), 'canal:', await ses.evaluate("dc && dc.readyState"))
+        print('sessões:', ps("'eu=' + (Get-Process -Id $PID).SessionId + ' console=' + [string](Get-CimInstance Win32_Process -Filter \"Name='esystem-agent.exe'\" | ForEach-Object { $_.SessionId }) ; query user 2>&1 | Out-String"))
         x, y, sw, sh = map(int, pos.split())
         results['mouse'] = abs(x / sw - 0.3) < 0.03 and abs(y / sh - 0.6) < 0.03
 
