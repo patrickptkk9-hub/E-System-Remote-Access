@@ -26,6 +26,15 @@ Na janela de acesso, passe o mouse no topo da tela para abrir a barra. Nela fica
 - **Ctrl+Alt+Del**: para a tela de login e de bloqueio;
 - o tamanho da tela e o botão de desconectar.
 
+### Copiar e colar entre os computadores
+
+Funciona como no AnyDesk, com arquivos, pastas e texto:
+
+- **Daqui para lá**: copie (Ctrl+C) no seu computador, clique na janela de acesso e cole (Ctrl+V) no outro.
+- **De lá para cá**: copie (Ctrl+C) no outro computador, saia da janela de acesso e cole (Ctrl+V) no seu.
+
+Um aviso no canto da janela mostra o andamento. Para mais de 2 GB de uma vez, use o botão **Arquivos**.
+
 ### UAC, tela de bloqueio e computador reiniciado
 
 O instalador coloca um **serviço do Windows** ("E-System Remote Access"), que roda como SYSTEM, igual ao AnyDesk e ao RustDesk.

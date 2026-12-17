@@ -94,6 +94,14 @@ function openWrite(rid, dir, name, systemMode) {
   return file;
 }
 
+// grava num caminho exato (copiar e colar), criando as pastas
+function openWriteAt(rid, file) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const fd = fs.openSync(file, 'w');
+  writes.set(rid, { fd, file });
+  return file;
+}
+
 function writeChunk(rid, data) {
   const w = writes.get(rid);
   if (!w) return false;
@@ -115,4 +123,4 @@ function closeAll() {
   for (const rid of [...writes.keys()]) closeWrite(rid, true);
 }
 
-module.exports = { list, openRead, readChunk, closeRead, openWrite, writeChunk, closeWrite, closeAll, defaultUploadDir };
+module.exports = { list, openRead, readChunk, closeRead, openWrite, openWriteAt, writeChunk, closeWrite, closeAll, defaultUploadDir };

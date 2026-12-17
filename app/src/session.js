@@ -239,14 +239,36 @@ function showDesktop(name) {
 $('#cadBtn').addEventListener('click', () => { send({ e: 'cad' }); video.focus(); });
 
 const inFiles = (e) => e.target && e.target.closest && e.target.closest('#files');
+// Ctrl+V: antes de colar lá, leva o que foi copiado aqui (arquivos ou texto)
+let pasting = false;
+let swallowVUp = false;
+let ctrlHeld = false;
 window.addEventListener('keydown', (e) => {
   if (!connected || !$('#overlay').hidden || inFiles(e)) return;
   e.preventDefault();
+  if (e.code === 'ControlLeft' || e.code === 'ControlRight') ctrlHeld = true;
+  if ((e.code === 'KeyC' || e.code === 'KeyX') && e.ctrlKey && window.esysClip) window.esysClip.copiedThere();
+  if (e.code === 'KeyV' && e.ctrlKey && !e.altKey && !e.metaKey && window.esysClip) {
+    swallowVUp = true;
+    if (e.repeat || pasting) return;
+    pasting = true;
+    window.esysClip.paste().finally(() => {
+      pasting = false;
+      const wrap = !ctrlHeld;
+      if (wrap) send({ e: 'kd', code: 'ControlLeft', key: 'Control' });
+      send({ e: 'kd', code: 'KeyV', key: e.key });
+      send({ e: 'ku', code: 'KeyV', key: e.key });
+      if (wrap) send({ e: 'ku', code: 'ControlLeft', key: 'Control' });
+    });
+    return;
+  }
   send({ e: 'kd', code: e.code, key: e.key });
 });
 window.addEventListener('keyup', (e) => {
   if (!connected || !$('#overlay').hidden || inFiles(e)) return;
   e.preventDefault();
+  if (e.code === 'ControlLeft' || e.code === 'ControlRight') ctrlHeld = false;
+  if (e.code === 'KeyV' && swallowVUp) { swallowVUp = false; return; }
   send({ e: 'ku', code: e.code, key: e.key });
 });
 window.addEventListener('blur', () => send({ e: 'release' }));

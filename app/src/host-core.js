@@ -3,8 +3,10 @@
 const { ipcMain, desktopCapturer, screen } = require('electron');
 const crypto = require('crypto');
 const os = require('os');
+const fs = require('fs');
 const agent = require('./agent');
 const files = require('./files');
+const clip = require('./clipboard');
 
 const PASS_CHARS = 'abcdefghjkmnpqrstuvwxyz23456789';
 function newTempPassword() {
@@ -142,6 +144,36 @@ module.exports = function createHostCore({ store, conn, hostContents, systemMode
   });
   ipcMain.on('capture-start', (_e, fps, quality) => agent.startCapture(fps, quality));
 
+  // copiar e colar: o que este lado colocou na área de transferência por último,
+  // para não devolver ao outro computador o que veio dele
+  let ownSeq = -1;
+  let ownText = null;
+  async function clipOp(op) {
+    switch (op.op) {
+      case 'clip-begin':
+        return { batch: clip.newBatch(systemMode) };
+      case 'clip-files': {
+        const paths = (op.roots || []).map((r) => clip.batchPath(systemMode, op.batch, r));
+        for (const it of op.dirs || []) fs.mkdirSync(clip.batchPath(systemMode, op.batch, it), { recursive: true });
+        ownSeq = await clip.writeFiles(paths);
+        ownText = null;
+        return { ok: true };
+      }
+      case 'clip-text':
+        ownSeq = await clip.writeText(op.text || '');
+        ownText = String(op.text || '');
+        return { ok: true };
+      case 'clip-get': {
+        const r = await clip.read();
+        if (r.seq === ownSeq) return { kind: 'none', seq: r.seq };
+        if (r.files) return { kind: 'files', seq: r.seq, ...clip.walk(r.files) };
+        if (r.text && r.text !== ownText) return { kind: 'text', seq: r.seq, text: r.text };
+        return { kind: 'none', seq: r.seq };
+      }
+    }
+    return { error: 'operação desconhecida' };
+  }
+
   ipcMain.handle('file-op', async (_e, sid, op) => {
     if (!sessions.has(sid)) return { error: 'Sessão encerrada' };
     try {
@@ -150,7 +182,11 @@ module.exports = function createHostCore({ store, conn, hostContents, systemMode
         case 'get': return files.openRead(op.rid, op.path);
         case 'read': return files.readChunk(op.rid);
         case 'get-cancel': files.closeRead(op.rid); return true;
-        case 'put-start': return { path: files.openWrite(op.rid, op.dir, op.name, systemMode) };
+        case 'put-start':
+          if (op.batch) return { path: files.openWriteAt(op.rid, clip.batchPath(systemMode, op.batch, op.rel)) };
+          return { path: files.openWrite(op.rid, op.dir, op.name, systemMode) };
+        case 'clip-begin': case 'clip-files': case 'clip-text': case 'clip-get':
+          return await clipOp(op);
         case 'put-chunk': return files.writeChunk(op.rid, op.data);
         case 'put-end': return { path: files.closeWrite(op.rid, !!op.abort) };
         default: return { error: 'operação desconhecida' };

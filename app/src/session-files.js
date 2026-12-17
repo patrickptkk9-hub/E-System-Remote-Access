@@ -30,7 +30,7 @@
     dc = channel;
     dc.binaryType = 'arraybuffer';
     dc.onmessage = onMessage;
-    dc.onopen = () => { if (!$('#files').hidden) load(currentPath); };
+    dc.onopen = () => { checkLocal(); if (!$('#files').hidden) load(currentPath); };
     dc.onclose = () => {
       for (const w of waiters.values()) w.reject(new Error('Conexão encerrada'));
       waiters.clear();
@@ -56,24 +56,35 @@
       const chunk = new Uint8Array(ev.data);
       d.got += chunk.length;
       writeChain = writeChain.then(() => api.dlChunk(d.rid, chunk));
-      progress(d.el, d.got / Math.max(1, d.size));
+      if (d.onBytes) d.onBytes(chunk.length);
+      else progress(d.el, d.got / Math.max(1, d.size));
       return;
     }
     let m;
     try { m = JSON.parse(ev.data); } catch { return; }
     if (m.op === 'file-start' && activeDownload && activeDownload.rid === m.rid) {
       activeDownload.size = m.size;
-      writeChain = writeChain.then(async () => { activeDownload.file = await api.dlStart(m.rid, m.name); });
+      const d = activeDownload;
+      writeChain = writeChain.then(async () => { d.file = await (d.start ? d.start(m) : api.dlStart(m.rid, m.name)); });
       return;
     }
     if (m.op === 'file-end' && activeDownload && activeDownload.rid === m.rid) {
       const d = activeDownload;
       writeChain = writeChain.then(async () => {
         const file = await api.dlEnd(d.rid, false);
+        if (d.resolve) { activeDownload = null; d.resolve(file); nextDownload(); return; }
         finish(d.el, true, 'Salvo', file);
         activeDownload = null;
         nextDownload();
       });
+      return;
+    }
+    if (m.op === 'error' && activeDownload && activeDownload.rid === m.rid && activeDownload.reject) {
+      const d = activeDownload;
+      activeDownload = null;
+      writeChain = writeChain.then(() => api.dlEnd(d.rid, true));
+      d.reject(new Error(m.msg));
+      nextDownload();
       return;
     }
     if (m.op === 'error' && activeDownload && activeDownload.rid === m.rid) {
@@ -219,6 +230,153 @@
     uploading = false;
     nextUpload();
   }
+
+  // ---------- copiar e colar entre os computadores ----------
+  // Ctrl+V na janela: o que foi copiado aqui vai para a área de transferência do
+  // outro computador, e o Ctrl+V é feito lá. Ao sair da janela: o que foi copiado
+  // lá vem para a área de transferência daqui.
+  const MAX_PULL = 2 * 1024 * 1024 * 1024;
+  const CLIP_CHUNK = 64 * 1024;
+  const status = document.createElement('div');
+  status.className = 'clip-status';
+  status.hidden = true;
+  status.innerHTML = '<span class="ct"></span><div class="pb"><div></div></div>';
+  document.body.appendChild(status);
+  let statusTimer = null;
+  function showStatus(text, frac, hideAfter) {
+    clearTimeout(statusTimer);
+    status.hidden = false;
+    status.querySelector('.ct').textContent = text;
+    const bar = status.querySelector('.pb');
+    bar.hidden = frac == null;
+    if (frac != null) bar.firstChild.style.width = Math.min(100, Math.round(frac * 100)) + '%';
+    if (hideAfter) statusTimer = setTimeout(() => { status.hidden = true; }, hideAfter);
+  }
+  const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+
+  let pushed = null;          // { key, batch, roots, dirs } último lote enviado
+  let handledLocalSeq = -1;   // última cópia daqui já levada (ou que veio de lá)
+  let pulledRemoteSeq = -1;
+  let pendingPush = false;    // copiou algo aqui enquanto estava fora da janela
+  let clipBusy = false;
+
+  async function checkLocal() {
+    try {
+      const seq = await api.clipSeq();
+      if (seq && seq !== handledLocalSeq) pendingPush = true;
+    } catch {}
+  }
+
+  async function waitIdle(check) {
+    while (check()) await new Promise((r) => setTimeout(r, 150));
+  }
+
+  async function pasteToRemote() {
+    if (!dc || dc.readyState !== 'open' || !pendingPush) return;
+    const r = await api.clipLocal();
+    if (r.kind === 'none' || r.seq === handledLocalSeq) { pendingPush = false; return; }
+    if (r.kind === 'text') {
+      await request({ op: 'clip-text', rid: newRid(), text: r.text });
+      handledLocalSeq = r.seq;
+      pendingPush = false;
+      return;
+    }
+    const files = r.items.filter((i) => !i.dir);
+    const dirs = r.items.filter((i) => i.dir).map((i) => i.rel);
+    const key = `${r.seq}:${r.items.length}:${r.total}`;
+    if (!pushed || pushed.key !== key) {
+      await waitIdle(() => uploading);
+      uploading = true;
+      try {
+        const { batch } = await request({ op: 'clip-begin', rid: newRid() });
+        let sent = 0;
+        const label = `Colando ${plural(files.length, 'arquivo', 'arquivos')} no outro computador…`;
+        showStatus(label, 0);
+        for (const it of files) {
+          const rid = newRid();
+          await request({ op: 'put-start', rid, batch, rel: it.rel, name: it.rel });
+          for (let off = 0; off < it.size; off += CLIP_CHUNK) {
+            const buf = await api.clipRead(it.abs, off, CLIP_CHUNK);
+            if (!buf || !buf.byteLength) throw new Error('Não deu para ler ' + it.rel);
+            await waitBuffer();
+            dc.send(buf);
+            sent += buf.byteLength;
+            showStatus(label, sent / Math.max(1, r.total));
+          }
+          await request({ op: 'put-end', rid });
+        }
+        pushed = { key, batch, roots: r.roots, dirs };
+      } finally {
+        uploading = false;
+        nextUpload();
+      }
+    }
+    await request({ op: 'clip-files', rid: newRid(), batch: pushed.batch, roots: pushed.roots, dirs: pushed.dirs });
+    handledLocalSeq = r.seq;
+    pendingPush = false;
+    showStatus(`${plural(files.length, 'arquivo colado', 'arquivos colados')} no outro computador.`, 1, 3000);
+  }
+
+  function downloadClip(item, batch, onBytes) {
+    return new Promise((resolve, reject) => {
+      const rid = newRid();
+      activeDownload = {
+        rid, name: item.rel, size: item.size, got: 0, el: null,
+        start: () => api.clipDlStart(rid, batch, item.rel),
+        onBytes, resolve, reject,
+      };
+      try { sendJson({ op: 'get', rid, path: item.abs }); } catch (e) { activeDownload = null; reject(e); }
+    });
+  }
+
+  async function pullFromRemote() {
+    if (clipBusy || !dc || dc.readyState !== 'open') return;
+    clipBusy = true;
+    try {
+      const r = await request({ op: 'clip-get', rid: newRid() });
+      if (r.kind === 'none' || r.seq === pulledRemoteSeq) return;
+      if (r.kind === 'text') {
+        const s = await api.clipSetText(r.text);
+        if (s.error) throw new Error(s.error);
+        handledLocalSeq = s.seq;
+        pendingPush = false;
+        pulledRemoteSeq = r.seq;
+        return;
+      }
+      const files = r.items.filter((i) => !i.dir);
+      if (r.total > MAX_PULL) {
+        pulledRemoteSeq = r.seq;
+        showStatus(`Os arquivos copiados lá têm ${size(r.total)}: grande demais para copiar e colar. Use o botão Arquivos.`, null, 7000);
+        return;
+      }
+      await waitIdle(() => activeDownload);
+      const batch = await api.clipBatch();
+      const label = `Copiando ${plural(files.length, 'arquivo', 'arquivos')} do outro computador…`;
+      let got = 0;
+      showStatus(label, 0);
+      for (const it of files) {
+        await waitIdle(() => activeDownload);
+        await downloadClip(it, batch, (n) => { got += n; showStatus(label, got / Math.max(1, r.total)); });
+      }
+      const s = await api.clipSetFiles(batch, r.roots, r.items.filter((i) => i.dir).map((i) => i.rel));
+      if (s.error) throw new Error(s.error);
+      handledLocalSeq = s.seq;
+      pendingPush = false;
+      pulledRemoteSeq = r.seq;
+      showStatus(`${plural(files.length, 'arquivo copiado', 'arquivos copiados')}. Cole aqui com Ctrl+V.`, 1, 4000);
+    } catch (e) {
+      showStatus('Copiar e colar: ' + e.message, null, 6000);
+    } finally {
+      clipBusy = false;
+    }
+  }
+
+  window.esysClip = {
+    paste: () => pasteToRemote().catch((e) => showStatus('Copiar e colar: ' + e.message, null, 6000)),
+    copiedThere: () => { pendingPush = false; },
+  };
+  window.addEventListener('blur', () => { pullFromRemote(); });
+  window.addEventListener('focus', () => { checkLocal(); });
 
   $('#uploadBtn').addEventListener('click', () => $('#fileInput').click());
   $('#fileInput').addEventListener('change', (e) => {

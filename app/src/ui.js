@@ -12,6 +12,7 @@ const createHostCore = require('./host-core');
 const agent = require('./agent');
 const { LocalClient } = require('./local-api');
 const { serverAddress } = require('./config');
+const clip = require('./clipboard');
 
 const APP_NAME = 'E-System Remote Access';
 const SOURCE_URL = 'https://github.com/patrickptkk9-hub/E-System-Remote-Access';
@@ -407,6 +408,57 @@ module.exports = function startUi() {
   });
   ipcMain.handle('dl-end', (_e, rid, abort) => closeDownload(rid, !!abort));
   ipcMain.on('show-file', (_e, p) => { if (p && fs.existsSync(p)) shell.showItemInFolder(p); });
+
+  // copiar e colar com o outro computador (lado de quem acessa)
+  let clipAllowed = new Set();
+  ipcMain.handle('clip-local', async (e) => {
+    if (!sessionFor(e)) return { kind: 'none' };
+    try {
+      const r = await clip.read();
+      if (r.files) {
+        const w = clip.walk(r.files);
+        clipAllowed = new Set(w.items.filter((i) => !i.dir).map((i) => i.abs));
+        return { kind: 'files', seq: r.seq, ...w };
+      }
+      if (r.text) return { kind: 'text', seq: r.seq, text: r.text };
+      return { kind: 'none', seq: r.seq };
+    } catch (err) {
+      return { kind: 'none', error: String(err.message || err) };
+    }
+  });
+  ipcMain.handle('clip-seq', async (e) => {
+    if (!sessionFor(e)) return 0;
+    try { return (await clip.read()).seq; } catch { return 0; }
+  });
+  ipcMain.handle('clip-read', (e, abs, offset, length) => {
+    if (!sessionFor(e) || !clipAllowed.has(abs)) return null;
+    const fd = fs.openSync(abs, 'r');
+    try {
+      const buf = Buffer.alloc(Math.max(0, Math.min(Number(length) || 0, 1024 * 1024)));
+      const n = fs.readSync(fd, buf, 0, buf.length, Number(offset) || 0);
+      return buf.subarray(0, n);
+    } finally { fs.closeSync(fd); }
+  });
+  ipcMain.handle('clip-batch', (e) => (sessionFor(e) ? clip.newBatch(false) : null));
+  ipcMain.handle('clip-dl-start', (e, rid, batch, rel) => {
+    const s = sessionFor(e);
+    if (!s) return null;
+    const file = clip.batchPath(false, batch, rel);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    downloads.set(rid, { fd: fs.openSync(file, 'w'), file, sid: s.sid });
+    return file;
+  });
+  ipcMain.handle('clip-set-files', async (e, batch, roots, dirs) => {
+    if (!sessionFor(e)) return { error: 'Sessão encerrada' };
+    try {
+      for (const d of dirs || []) fs.mkdirSync(clip.batchPath(false, batch, d), { recursive: true });
+      return { seq: await clip.writeFiles((roots || []).map((r) => clip.batchPath(false, batch, r))) };
+    } catch (err) { return { error: String(err.message || err) }; }
+  });
+  ipcMain.handle('clip-set-text', async (e, text) => {
+    if (!sessionFor(e)) return { error: 'Sessão encerrada' };
+    try { return { seq: await clip.writeText(text) }; } catch (err) { return { error: String(err.message || err) }; }
+  });
 
   // ---------- início ----------
   app.on('second-instance', showMain);

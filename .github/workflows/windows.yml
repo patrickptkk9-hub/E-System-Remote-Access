@@ -33,7 +33,21 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
           & $csc /nologo /target:exe /platform:x64 /optimize /out:native\bin\esystem-service.exe /r:System.ServiceProcess.dll native\service.cs
           if ($LASTEXITCODE) { exit 1 }
+          & $csc /nologo /target:exe /platform:x64 /optimize /out:native\bin\esystem-clip.exe /r:System.Windows.Forms.dll native\clip.cs
+          if ($LASTEXITCODE) { exit 1 }
           Get-ChildItem native\bin
+
+      - name: Testar a área de transferência (copiar e colar)
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          Set-Content -Path clip-teste.txt -Value 'E-System copiar e colar' -Encoding utf8
+          & native\bin\esystem-clip.exe text clip-teste.txt
+          & native\bin\esystem-clip.exe get
+          Set-Content -Path clip-lista.txt -Value (Resolve-Path package.json).Path -Encoding utf8
+          & native\bin\esystem-clip.exe set clip-lista.txt
+          & native\bin\esystem-clip.exe get
+          Remove-Item clip-teste.txt, clip-lista.txt
 
       - name: Endereço do servidor
         shell: bash

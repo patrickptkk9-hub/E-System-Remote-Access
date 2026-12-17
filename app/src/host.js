@@ -142,10 +142,18 @@
           cancelled.add(msg.rid);
           break;
         case 'put-start': {
-          const r = await op({ op: 'put-start', rid: msg.rid, dir: msg.dir, name: msg.name });
+          const r = await op({ op: 'put-start', rid: msg.rid, dir: msg.dir, name: msg.name, batch: msg.batch, rel: msg.rel });
           if (r.error) { reply({ op: 'error', rid: msg.rid, msg: r.error }); break; }
           currentPut = msg.rid;
           reply({ op: 'put-ready', rid: msg.rid, path: r.path });
+          break;
+        }
+        case 'clip-begin':
+        case 'clip-files':
+        case 'clip-text':
+        case 'clip-get': {
+          const r = await op(msg);
+          reply(r.error ? { op: 'error', rid: msg.rid, msg: r.error } : { ...r, op: 'clip-ok', rid: msg.rid });
           break;
         }
         case 'put-end':

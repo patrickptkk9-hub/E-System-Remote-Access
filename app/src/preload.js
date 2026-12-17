@@ -50,4 +50,11 @@ contextBridge.exposeInMainWorld('esys', {
   dlChunk: (rid, data) => ipcRenderer.invoke('dl-chunk', rid, data),
   dlEnd: (rid, abort) => ipcRenderer.invoke('dl-end', rid, abort),
   showFile: (p) => ipcRenderer.send('show-file', p),
+  clipLocal: () => ipcRenderer.invoke('clip-local'),
+  clipSeq: () => ipcRenderer.invoke('clip-seq'),
+  clipRead: (abs, offset, length) => ipcRenderer.invoke('clip-read', abs, offset, length),
+  clipBatch: () => ipcRenderer.invoke('clip-batch'),
+  clipDlStart: (rid, batch, rel) => ipcRenderer.invoke('clip-dl-start', rid, batch, rel),
+  clipSetFiles: (batch, roots, dirs) => ipcRenderer.invoke('clip-set-files', batch, roots, dirs),
+  clipSetText: (text) => ipcRenderer.invoke('clip-set-text', text),
 });
