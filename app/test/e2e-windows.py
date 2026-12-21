@@ -126,8 +126,10 @@ async def main():
                     print('área com diferença: x', xs.min(), '-', xs.max(), ' y', ys.min(), '-', ys.max())
                 for nome, img in (('RECEBIDA', got), ('REAL', real)):
                     buf = io.BytesIO()
-                    Image.fromarray(img.astype('uint8')).save(buf, 'PNG')
-                    print('IMG_' + nome + ' ' + base64.b64encode(buf.getvalue()).decode())
+                    Image.fromarray(np.ascontiguousarray(img[60:260, 0:340]).astype('uint8')).save(buf, 'PNG')
+                    b64 = base64.b64encode(buf.getvalue()).decode()
+                    for i in range(0, len(b64), 3000):
+                        print('IMG_%s_%03d %s' % (nome, i // 3000, b64[i:i + 3000]), flush=True)
                 mse = ((got - real) ** 2).mean()
                 psnr = 99.0 if mse == 0 else 10 * np.log10(255 ** 2 / mse)
                 print('qualidade (PSNR, quanto maior melhor):', round(psnr, 1), 'dB', got.shape)
