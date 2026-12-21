@@ -107,6 +107,12 @@ async def main():
         subprocess.Popen(['notepad.exe', txt])
         show_session_window(1)  # janela de acesso pequena no canto; a comparação usa o resto da tela
         await asyncio.sleep(5)
+        for _ in range(2):
+            st_txt = await ses.evaluate("""(async () => { const st = await pc.getStats(); const o = {}; st.forEach(x => {
+                if (x.type === 'inbound-rtp' && x.kind === 'video') Object.assign(o, { w: x.frameWidth, h: x.frameHeight, fps: x.framesPerSecond, kbytes: Math.round(x.bytesReceived / 1024), frames: x.framesDecoded, qp: x.framesDecoded ? +(x.qpSum / x.framesDecoded).toFixed(1) : null, codec: x.codecId, decoder: x.decoderImplementation });
+                if (x.type === 'candidate-pair' && x.nominated) Object.assign(o, { rtt: x.currentRoundTripTime, inKbps: Math.round((x.availableIncomingBitrate || 0) / 1000) }); }); return JSON.stringify(o); })()""")
+            print('estatísticas do vídeo:', st_txt)
+            await asyncio.sleep(2)
         data_url = await ses.evaluate("(() => { const c = document.createElement('canvas'); c.width = video.videoWidth; c.height = video.videoHeight; c.getContext('2d').drawImage(video, 0, 0); return c.toDataURL('image/png'); })()")
         host_png = os.path.join(os.environ['TEMP'], 'tela-real.png')
         ps(f"Add-Type -AssemblyName System.Windows.Forms, System.Drawing; $b=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $bmp=New-Object System.Drawing.Bitmap $b.Width,$b.Height; $g=[System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen(0,0,0,0,$bmp.Size); $bmp.Save('{host_png}')")
