@@ -13,6 +13,30 @@ results = {}
 def ps(cmd):
     return subprocess.run(['powershell', '-NoProfile', '-Command', cmd], capture_output=True, text=True).stdout.strip()
 
+WIN_PS = r'''
+Add-Type @"
+using System; using System.Text; using System.Runtime.InteropServices;
+public static class W {
+  public delegate bool P(IntPtr h, IntPtr l);
+  [DllImport("user32.dll")] public static extern bool EnumWindows(P p, IntPtr l);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);
+  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+  public static int Apply(int cmd) {
+    int n = 0;
+    EnumWindows((h, l) => { var sb = new StringBuilder(512); GetWindowText(h, sb, 512); var t = sb.ToString();
+      if (IsWindowVisible(h) && t.EndsWith(" - E-System Remote Access")) { ShowWindow(h, cmd); n++; } return true; }, IntPtr.Zero);
+    return n;
+  }
+}
+"@
+[W]::Apply(CMD)
+'''
+
+def show_session_window(cmd):
+    print('janelas de acesso ajustadas:', ps(WIN_PS.replace('CMD', str(cmd))))
+
+
 def host_state():
     import websocket  # websocket-client
     info = json.load(open(os.path.join(PD, 'E-System', 'host', 'local-api.json')))
@@ -80,9 +104,7 @@ async def main():
         txt = os.path.join(os.environ['TEMP'], 'qualidade.txt')
         open(txt, 'w').write(('Qualidade da imagem E-System 0123456789 abcdefghijklmnopqrstuvwxyz ÁÉÍÓÚ çãõ\n') * 40)
         subprocess.Popen(['notepad.exe', txt])
-        cdp = await ses.context.new_cdp_session(ses)
-        win = await cdp.send('Browser.getWindowForTarget')
-        await cdp.send('Browser.setWindowBounds', {'windowId': win['windowId'], 'bounds': {'windowState': 'minimized'}})
+        show_session_window(6)  # minimiza a janela de acesso (senão ela aparece dentro da própria imagem)
         await asyncio.sleep(5)
         data_url = await ses.evaluate("(() => { const c = document.createElement('canvas'); c.width = video.videoWidth; c.height = video.videoHeight; c.getContext('2d').drawImage(video, 0, 0); return c.toDataURL('image/png'); })()")
         host_png = os.path.join(os.environ['TEMP'], 'tela-real.png')
@@ -106,7 +128,7 @@ async def main():
         except Exception as e:
             print('erro ao medir a qualidade:', e)
             results['qualidade'] = False
-        await cdp.send('Browser.setWindowBounds', {'windowId': win['windowId'], 'bounds': {'windowState': 'normal'}})
+        show_session_window(9)
         subprocess.run(['taskkill', '/F', '/IM', 'notepad.exe'], capture_output=True)
         await asyncio.sleep(1)
 
