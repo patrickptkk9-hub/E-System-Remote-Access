@@ -120,6 +120,14 @@ async def main():
                 got, real = got[:480, :680], real[:480, :680]
                 diff = abs(got - real)
                 print('pixels muito diferentes (>40): %.2f%%' % (100.0 * (diff.max(axis=2) > 40).mean()), 'diferença média:', round(diff.mean(), 2))
+                mask = diff.max(axis=2) > 40
+                ys, xs = np.nonzero(mask)
+                if len(ys):
+                    print('área com diferença: x', xs.min(), '-', xs.max(), ' y', ys.min(), '-', ys.max())
+                for nome, img in (('RECEBIDA', got), ('REAL', real)):
+                    buf = io.BytesIO()
+                    Image.fromarray(img.astype('uint8')).save(buf, 'PNG')
+                    print('IMG_' + nome + ' ' + base64.b64encode(buf.getvalue()).decode())
                 mse = ((got - real) ** 2).mean()
                 psnr = 99.0 if mse == 0 else 10 * np.log10(255 ** 2 / mse)
                 print('qualidade (PSNR, quanto maior melhor):', round(psnr, 1), 'dB', got.shape)
