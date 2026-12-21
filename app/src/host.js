@@ -10,7 +10,19 @@
   let drawing = false;
   let nextFrame = null;
 
+  // Mesmo com a tela parada, entrega quadros ao codificador (15 por segundo): é assim
+  // que ele vai refinando a imagem até ficar nítida depois de uma mudança grande.
+  let refineTimer = null;
+  function keepRefining() {
+    if (refineTimer) return;
+    refineTimer = setInterval(() => {
+      if (!sessions.size) { clearInterval(refineTimer); refineTimer = null; return; }
+      if (agentTrack && agentTrack.readyState === 'live' && agentTrack.requestFrame) agentTrack.requestFrame();
+    }, 66);
+  }
+
   function getAgentTrack() {
+    keepRefining();
     if (agentTrack && agentTrack.readyState === 'live') return agentTrack;
     canvas = document.createElement('canvas');
     canvas.width = 1280;

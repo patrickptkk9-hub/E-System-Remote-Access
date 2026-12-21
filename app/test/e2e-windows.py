@@ -11,7 +11,7 @@ PD = os.environ.get('ProgramData', r'C:\ProgramData')
 results = {}
 
 def ps(cmd):
-    return subprocess.run(['powershell', '-NoProfile', '-Command', '[Console]::OutputEncoding=[Text.Encoding]::UTF8; ' + cmd], capture_output=True, text=True, encoding='utf-8', errors='replace').stdout.strip()
+    return subprocess.run(['powershell', '-NoProfile', '-STA', '-Command', '[Console]::OutputEncoding=[Text.Encoding]::UTF8; ' + cmd], capture_output=True, text=True, encoding='utf-8', errors='replace').stdout.strip()
 
 WIN_PS = r'''
 Add-Type @"
