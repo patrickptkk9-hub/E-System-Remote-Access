@@ -11,7 +11,7 @@ PD = os.environ.get('ProgramData', r'C:\ProgramData')
 results = {}
 
 def ps(cmd):
-    return subprocess.run(['powershell', '-NoProfile', '-Command', cmd], capture_output=True, text=True).stdout.strip()
+    return subprocess.run(['powershell', '-NoProfile', '-Command', '[Console]::OutputEncoding=[Text.Encoding]::UTF8; ' + cmd], capture_output=True, text=True, encoding='utf-8', errors='replace').stdout.strip()
 
 WIN_PS = r'''
 Add-Type @"
@@ -22,10 +22,11 @@ public static class W {
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
   [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);
   [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h, int x, int y, int w, int hh, bool r);
   public static int Apply(int cmd) {
     int n = 0;
     EnumWindows((h, l) => { var sb = new StringBuilder(512); GetWindowText(h, sb, 512); var t = sb.ToString();
-      if (IsWindowVisible(h) && t.EndsWith(" - E-System Remote Access")) { ShowWindow(h, cmd); n++; } return true; }, IntPtr.Zero);
+      if (IsWindowVisible(h) && t.EndsWith(" - E-System Remote Access")) { ShowWindow(h, 9); if (cmd == 1) MoveWindow(h, 704, 508, 320, 260, true); else MoveWindow(h, 0, 0, 1024, 740, true); n++; } return true; }, IntPtr.Zero);
     return n;
   }
 }
@@ -104,7 +105,7 @@ async def main():
         txt = os.path.join(os.environ['TEMP'], 'qualidade.txt')
         open(txt, 'w').write(('Qualidade da imagem E-System 0123456789 abcdefghijklmnopqrstuvwxyz ÁÉÍÓÚ çãõ\n') * 40)
         subprocess.Popen(['notepad.exe', txt])
-        show_session_window(6)  # minimiza a janela de acesso (senão ela aparece dentro da própria imagem)
+        show_session_window(1)  # janela de acesso pequena no canto; a comparação usa o resto da tela
         await asyncio.sleep(5)
         data_url = await ses.evaluate("(() => { const c = document.createElement('canvas'); c.width = video.videoWidth; c.height = video.videoHeight; c.getContext('2d').drawImage(video, 0, 0); return c.toDataURL('image/png'); })()")
         host_png = os.path.join(os.environ['TEMP'], 'tela-real.png')
@@ -116,10 +117,13 @@ async def main():
             got = np.asarray(Image.open(io.BytesIO(base64.b64decode(data_url.split(',', 1)[1]))).convert('RGB'), dtype=np.float64)
             real = np.asarray(Image.open(host_png).convert('RGB'), dtype=np.float64)
             if got.shape == real.shape:
+                got, real = got[:480, :680], real[:480, :680]
+                diff = abs(got - real)
+                print('pixels muito diferentes (>40): %.2f%%' % (100.0 * (diff.max(axis=2) > 40).mean()), 'diferença média:', round(diff.mean(), 2))
                 mse = ((got - real) ** 2).mean()
                 psnr = 99.0 if mse == 0 else 10 * np.log10(255 ** 2 / mse)
                 print('qualidade (PSNR, quanto maior melhor):', round(psnr, 1), 'dB', got.shape)
-                results['qualidade'] = psnr >= 32
+                results['qualidade'] = bool(psnr >= 32)
                 Image.fromarray(got.astype('uint8')).crop((0, 0, 700, 400)).save('e2e-qualidade-recebida.png')
                 Image.fromarray(real.astype('uint8')).crop((0, 0, 700, 400)).save('e2e-qualidade-real.png')
             else:
@@ -128,7 +132,7 @@ async def main():
         except Exception as e:
             print('erro ao medir a qualidade:', e)
             results['qualidade'] = False
-        show_session_window(9)
+        show_session_window(0)
         subprocess.run(['taskkill', '/F', '/IM', 'notepad.exe'], capture_output=True)
         await asyncio.sleep(1)
 
@@ -143,7 +147,7 @@ async def main():
             r = await ses.evaluate("esysClip._request({ op: 'clip-get', rid: 'tc2' })")
             print('copiado lá, lido pelo app:', r.get('kind'), repr(r.get('text')))
             ok_b = r.get('kind') == 'text' and r.get('text', '').strip() == 'de lá para cá 456'
-            ps(f"Set-Clipboard -Path '{txt}'")
+            ps(f"Add-Type -AssemblyName System.Windows.Forms; $l = New-Object System.Collections.Specialized.StringCollection; [void]$l.Add('{txt}'); [System.Windows.Forms.Clipboard]::SetFileDropList($l)")
             r = await ses.evaluate("esysClip._request({ op: 'clip-get', rid: 'tc3' })")
             print('arquivo copiado lá:', r.get('kind'), [i.get('rel') for i in r.get('items', [])][:3])
             ok_c = r.get('kind') == 'files'
@@ -176,7 +180,7 @@ async def main():
         await ses.screenshot(path='e2e-locked.png')
 
     viewer.kill()
-    print('RESULTADO:', json.dumps(results, ensure_ascii=False))
+    print('RESULTADO:', json.dumps({k: bool(v) for k, v in results.items()}, ensure_ascii=False))
     hl = os.path.join(PD, 'E-System', 'host.log')
     if os.path.exists(hl):
         print('--- host.log ---')
