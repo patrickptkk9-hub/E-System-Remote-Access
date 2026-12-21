@@ -76,6 +76,60 @@ async def main():
         x, y, sw, sh = map(int, pos.split())
         results['mouse'] = abs(x / sw - 0.3) < 0.03 and abs(y / sh - 0.6) < 0.03
 
+        # qualidade: compara um quadro recebido com a tela de verdade (PSNR)
+        txt = os.path.join(os.environ['TEMP'], 'qualidade.txt')
+        open(txt, 'w').write(('Qualidade da imagem E-System 0123456789 abcdefghijklmnopqrstuvwxyz ÁÉÍÓÚ çãõ\n') * 40)
+        subprocess.Popen(['notepad.exe', txt])
+        cdp = await ses.context.new_cdp_session(ses)
+        win = await cdp.send('Browser.getWindowForTarget')
+        await cdp.send('Browser.setWindowBounds', {'windowId': win['windowId'], 'bounds': {'windowState': 'minimized'}})
+        await asyncio.sleep(5)
+        data_url = await ses.evaluate("(() => { const c = document.createElement('canvas'); c.width = video.videoWidth; c.height = video.videoHeight; c.getContext('2d').drawImage(video, 0, 0); return c.toDataURL('image/png'); })()")
+        host_png = os.path.join(os.environ['TEMP'], 'tela-real.png')
+        ps(f"Add-Type -AssemblyName System.Windows.Forms, System.Drawing; $b=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $bmp=New-Object System.Drawing.Bitmap $b.Width,$b.Height; $g=[System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen(0,0,0,0,$bmp.Size); $bmp.Save('{host_png}')")
+        try:
+            import base64, io
+            import numpy as np
+            from PIL import Image
+            got = np.asarray(Image.open(io.BytesIO(base64.b64decode(data_url.split(',', 1)[1]))).convert('RGB'), dtype=np.float64)
+            real = np.asarray(Image.open(host_png).convert('RGB'), dtype=np.float64)
+            if got.shape == real.shape:
+                mse = ((got - real) ** 2).mean()
+                psnr = 99.0 if mse == 0 else 10 * np.log10(255 ** 2 / mse)
+                print('qualidade (PSNR, quanto maior melhor):', round(psnr, 1), 'dB', got.shape)
+                results['qualidade'] = psnr >= 32
+                Image.fromarray(got.astype('uint8')).crop((0, 0, 700, 400)).save('e2e-qualidade-recebida.png')
+                Image.fromarray(real.astype('uint8')).crop((0, 0, 700, 400)).save('e2e-qualidade-real.png')
+            else:
+                print('tamanhos diferentes:', got.shape, real.shape)
+                results['qualidade'] = False
+        except Exception as e:
+            print('erro ao medir a qualidade:', e)
+            results['qualidade'] = False
+        await cdp.send('Browser.setWindowBounds', {'windowId': win['windowId'], 'bounds': {'windowState': 'normal'}})
+        subprocess.run(['taskkill', '/F', '/IM', 'notepad.exe'], capture_output=True)
+        await asyncio.sleep(1)
+
+        # copiar e colar pelo host do serviço (SYSTEM)
+        try:
+            await ses.evaluate("esysClip._request({ op: 'clip-text', rid: 'tc1', text: 'daqui para lá 123 ção' })")
+            await asyncio.sleep(0.5)
+            got_clip = ps('Get-Clipboard -Raw')
+            print('área de transferência lá depois de colar:', repr(got_clip))
+            ok_a = got_clip.strip() == 'daqui para lá 123 ção'
+            ps("Set-Clipboard -Value 'de lá para cá 456'")
+            r = await ses.evaluate("esysClip._request({ op: 'clip-get', rid: 'tc2' })")
+            print('copiado lá, lido pelo app:', r.get('kind'), repr(r.get('text')))
+            ok_b = r.get('kind') == 'text' and r.get('text', '').strip() == 'de lá para cá 456'
+            ps(f"Set-Clipboard -Path '{txt}'")
+            r = await ses.evaluate("esysClip._request({ op: 'clip-get', rid: 'tc3' })")
+            print('arquivo copiado lá:', r.get('kind'), [i.get('rel') for i in r.get('items', [])][:3])
+            ok_c = r.get('kind') == 'files'
+            results['copiar_colar'] = ok_a and ok_b and ok_c
+        except Exception as e:
+            print('erro no copiar e colar:', e)
+            results['copiar_colar'] = False
+
         # arquivos
         open(os.path.join(os.environ['PUBLIC'], 'Desktop', 'teste-esystem.txt'), 'w').write('arquivo de teste ' * 5000)
         await ses.evaluate("document.querySelector('#filesBtn').click()")
@@ -108,6 +162,6 @@ async def main():
     log = os.path.join(PD, 'E-System', 'service.log')
     if os.path.exists(log):
         print(open(log, encoding='utf-8', errors='replace').read()[-3000:])
-    sys.exit(0 if all(results.get(k) for k in ['host_registrado', 'host_como_system', 'imagem', 'mouse', 'arquivos', 'tela_bloqueada']) else 1)
+    sys.exit(0 if all(results.get(k) for k in ['host_registrado', 'host_como_system', 'imagem', 'mouse', 'arquivos', 'tela_bloqueada', 'qualidade', 'copiar_colar']) else 1)
 
 asyncio.run(main())

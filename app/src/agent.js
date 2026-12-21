@@ -13,7 +13,8 @@ class Agent extends EventEmitter {
     this.proc = null;
     this.pressedKeys = new Set();
     this.pressedButtons = new Set();
-    this.buf = Buffer.alloc(0);
+    this.chunks = [];
+    this.chunkLen = 0;
     this.capture = null; // { fps, quality }
     this.xdotool = false;
     this.stopped = false;
@@ -40,7 +41,8 @@ class Agent extends EventEmitter {
   launch() {
     const exe = this.exePath();
     if (!fs.existsSync(exe) || this.stopped) return;
-    this.buf = Buffer.alloc(0);
+    this.chunks = [];
+    this.chunkLen = 0;
     this.proc = spawn(exe, [], { windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] });
     this.proc.stdin.on('error', () => {});
     this.proc.stdout.on('data', (d) => this.onData(d));
@@ -56,18 +58,30 @@ class Agent extends EventEmitter {
     if (this.proc) this.proc.kill();
   }
 
+  // quadros grandes chegam em vários pedaços: junta só quando a mensagem está completa
   onData(d) {
-    this.buf = Buffer.concat([this.buf, d]);
-    while (this.buf.length >= 5) {
-      const len = this.buf.readUInt32LE(0);
-      if (this.buf.length < 4 + len) break;
-      const type = this.buf[4];
-      const payload = this.buf.subarray(5, 4 + len);
-      this.buf = this.buf.subarray(4 + len);
-      if (type === 1) this.emit('frame', Buffer.from(payload));
+    this.chunks.push(d);
+    this.chunkLen += d.length;
+    for (;;) {
+      if (this.chunkLen < 5) return;
+      if (this.chunks[0].length < 5) this.chunks = [Buffer.concat(this.chunks)];
+      const len = this.chunks[0].readUInt32LE(0);
+      if (this.chunkLen < 4 + len) return;
+      const all = this.chunks.length === 1 ? this.chunks[0] : Buffer.concat(this.chunks, this.chunkLen);
+      const type = all[4];
+      const payload = all.subarray(5, 4 + len);
+      const rest = all.subarray(4 + len);
+      this.chunks = rest.length ? [rest] : [];
+      this.chunkLen = rest.length;
+      if (type === 4) this.emit('tiles', payload);
+      else if (type === 1) this.emit('frame', Buffer.from(payload));
       else if (type === 2) this.emit('desktop', payload.toString('utf8'));
       else if (type === 3) this.emit('log', payload.toString('utf8'));
     }
+  }
+
+  refresh() {
+    this.write('r');
   }
 
   write(line) {

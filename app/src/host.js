@@ -43,6 +43,45 @@
   }
   if (api.onFrame) api.onFrame(drawFrame);
 
+  // partes da tela que mudaram, em RGBA sem perda (agente do Windows)
+  function drawTiles(buf) {
+    if (!ctx) return;
+    const u8 = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+    const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+    const W = dv.getUint16(0, true), H = dv.getUint16(2, true), n = dv.getUint16(4, true);
+    if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
+    let pos = 6;
+    for (let i = 0; i < n; i++) {
+      const x = dv.getUint16(pos, true), y = dv.getUint16(pos + 2, true);
+      const w = dv.getUint16(pos + 4, true), h = dv.getUint16(pos + 6, true);
+      pos += 8;
+      const len = w * h * 4;
+      const px = new Uint8ClampedArray(u8.buffer, u8.byteOffset + pos, len);
+      ctx.putImageData(new ImageData(px, w, h), x, y);
+      pos += len;
+    }
+    if (agentTrack && agentTrack.requestFrame) agentTrack.requestFrame();
+  }
+  if (api.onTiles) api.onTiles(drawTiles);
+
+  // VP9 trata melhor texto e telas; depois H.264 e VP8
+  function preferCodecs(pc, sender) {
+    try {
+      const tr = pc.getTransceivers().find((t) => t.sender === sender);
+      const caps = RTCRtpSender.getCapabilities('video');
+      if (!tr || !caps || !tr.setCodecPreferences) return;
+      const rank = (c) => {
+        const m = c.mimeType.toLowerCase();
+        if (m === 'video/vp9') return (c.sdpFmtpLine || '').includes('profile-id=2') ? 1 : 0;
+        if (m === 'video/h264') return 2;
+        if (m === 'video/vp8') return 3;
+        if (m === 'video/av1') return 4;
+        return 5;
+      };
+      tr.setCodecPreferences([...caps.codecs].sort((a, b) => rank(a) - rank(b)));
+    } catch {}
+  }
+
   let lastDesktop = '';
   if (api.onDesktop) api.onDesktop((name) => {
     lastDesktop = name;
@@ -176,7 +215,7 @@
     try {
       if (useAgent) {
         track = getAgentTrack();
-        api.captureStart(20, 70);
+        api.captureStart(30, 90);
       } else {
         const c = await captureScreen();
         track = c.track;
@@ -193,6 +232,7 @@
     sessions.set(sid, s);
 
     const sender = pc.addTrack(track, new MediaStream([track]));
+    preferCodecs(pc, sender);
     const input = pc.createDataChannel('input', { ordered: true });
     s.input = input;
     input.onopen = () => { if (lastDesktop) input.send(JSON.stringify({ t: 'desktop', name: lastDesktop })); };
@@ -209,12 +249,13 @@
         try {
           const p = sender.getParameters();
           p.encodings = p.encodings && p.encodings.length ? p.encodings : [{}];
-          p.encodings[0].maxBitrate = 8_000_000;
+          p.encodings[0].maxBitrate = 15_000_000;
+          p.encodings[0].scaleResolutionDownBy = 1;
           p.encodings[0].maxFramerate = 30;
           p.degradationPreference = 'maintain-resolution';
           await sender.setParameters(p);
         } catch {}
-        if (useAgent && agentTrack && agentTrack.requestFrame) agentTrack.requestFrame();
+        if (useAgent) api.captureStart(30, 90);
       }
       if (['failed', 'closed'].includes(pc.connectionState)) stop(sid, true);
     };

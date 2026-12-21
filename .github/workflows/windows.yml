@@ -29,7 +29,7 @@ jobs:
         run: |
           $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
           New-Item -ItemType Directory -Force native\bin | Out-Null
-          & $csc /nologo /target:exe /platform:x64 /optimize /out:native\bin\esystem-agent.exe /r:System.Drawing.dll native\agent.cs
+          & $csc /nologo /target:exe /platform:x64 /optimize /unsafe /out:native\bin\esystem-agent.exe /r:System.Drawing.dll native\agent.cs
           if ($LASTEXITCODE) { exit 1 }
           & $csc /nologo /target:exe /platform:x64 /optimize /out:native\bin\esystem-service.exe /r:System.ServiceProcess.dll native\service.cs
           if ($LASTEXITCODE) { exit 1 }
@@ -95,7 +95,7 @@ jobs:
         shell: pwsh
         run: |
           $env:PYTHONIOENCODING = 'utf-8'
-          pip install --quiet playwright websocket-client
+          pip install --quiet playwright websocket-client pillow numpy
           python test\e2e-windows.py
 
       - uses: actions/upload-artifact@v4

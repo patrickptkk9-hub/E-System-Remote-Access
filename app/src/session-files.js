@@ -271,9 +271,12 @@
     while (check()) await new Promise((r) => setTimeout(r, 150));
   }
 
-  async function pasteToRemote() {
-    if (!dc || dc.readyState !== 'open' || !pendingPush) return;
+  async function pasteToRemote(textOnly) {
+    if (!dc || dc.readyState !== 'open') return;
+    await checkLocal();
+    if (!pendingPush) return;
     const r = await api.clipLocal();
+    if (textOnly && r.kind !== 'text') return;
     if (r.kind === 'none' || r.seq === handledLocalSeq) { pendingPush = false; return; }
     if (r.kind === 'text') {
       await request({ op: 'clip-text', rid: newRid(), text: r.text });
@@ -374,9 +377,14 @@
   window.esysClip = {
     paste: () => pasteToRemote().catch((e) => showStatus('Copiar e colar: ' + e.message, null, 6000)),
     copiedThere: () => { pendingPush = false; },
+    _request: (o) => request(o), // usado pelo teste automático
   };
   window.addEventListener('blur', () => { pullFromRemote(); });
-  window.addEventListener('focus', () => { checkLocal(); });
+  // ao voltar para a janela, o texto copiado aqui já vai para lá (assim colar pelo
+  // menu do botão direito também funciona); arquivos vão no Ctrl+V
+  window.addEventListener('focus', () => {
+    pasteToRemote(true).catch(() => {});
+  });
 
   $('#uploadBtn').addEventListener('click', () => $('#fileInput').click());
   $('#fileInput').addEventListener('change', (e) => {

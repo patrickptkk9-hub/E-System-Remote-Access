@@ -157,7 +157,24 @@ api.onSignal(async (data) => {
 function setView(v) {
   stage.className = v;
   document.querySelectorAll('[data-view]').forEach((b) => b.classList.toggle('active', b.dataset.view === v));
+  sizeVideo();
 }
+
+// "Original (100%)": um pixel da tela remota = um pixel do monitor daqui. Com o
+// Windows em 125% ou 150%, sem isso a imagem seria ampliada e ficaria borrada.
+function sizeVideo() {
+  if (stage.classList.contains('original') && video.videoWidth) {
+    const dpr = window.devicePixelRatio || 1;
+    video.style.width = video.videoWidth / dpr + 'px';
+    video.style.height = video.videoHeight / dpr + 'px';
+  } else {
+    video.style.width = '';
+    video.style.height = '';
+  }
+}
+video.addEventListener('resize', sizeVideo);
+video.addEventListener('loadedmetadata', sizeVideo);
+window.addEventListener('resize', sizeVideo);
 document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => {
   window.esys.setViewStyle(b.dataset.view);
   video.focus();

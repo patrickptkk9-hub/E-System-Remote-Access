@@ -33,6 +33,7 @@ module.exports = function createHostCore({ store, conn, hostContents, systemMode
   };
 
   agent.on('frame', (buf) => send('frame', buf));
+  agent.on('tiles', (buf) => send('tiles', buf));
   agent.on('desktop', (name) => { desktopName = name; send('desktop', name); });
 
   function checkPassword(pass) {
@@ -142,7 +143,7 @@ module.exports = function createHostCore({ store, conn, hostContents, systemMode
     if (inputCount++ < 3) agent.emit('log', `entrada recebida: ${JSON.stringify(evt)}`);
     agent.handle(evt);
   });
-  ipcMain.on('capture-start', (_e, fps, quality) => agent.startCapture(fps, quality));
+  ipcMain.on('capture-start', (_e, fps, quality) => { agent.startCapture(fps, quality); agent.refresh(); });
 
   // copiar e colar: o que este lado colocou na área de transferência por último,
   // para não devolver ao outro computador o que veio dele

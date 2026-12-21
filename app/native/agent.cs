@@ -12,7 +12,9 @@
 //   f FPS QUAL    começa a capturar a tela
 //   s             para a captura
 // Saída (stdout, binário): [uint32 tamanho][byte tipo][dados]
-//   tipo 1 = quadro JPEG, tipo 2 = nome da área de trabalho atual (texto)
+//   tipo 4 = partes da tela que mudaram (RGBA, sem perda), tipo 2 = nome da área de
+//   trabalho atual (texto), tipo 3 = mensagem de diagnóstico
+//   r             manda a tela inteira de novo
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -148,16 +150,18 @@ static class Agent
     static volatile int quality = 70;
     static Thread captureThread;
 
-    static void CaptureLoop()
+    // Captura sem perda: compara a tela em blocos de 64x64 e manda só as faixas que
+    // mudaram, em RGBA cru. A compressão fica com o WebRTC (VP9), que trata bem texto.
+    // Mensagem tipo 4: [u16 largura][u16 altura][u16 n] + n x ([u16 x][u16 y][u16 w][u16 h] + RGBA)
+    const int TILE = 64;
+    static volatile bool forceFull;
+
+    static unsafe void CaptureLoop()
     {
-        ImageCodecInfo jpeg = null;
-        foreach (var c in ImageCodecInfo.GetImageEncoders()) if (c.MimeType == "image/jpeg") jpeg = c;
-        Bitmap bmp = null, prev = null;
+        Bitmap bmp = null;
+        byte[] cur = null, prev = null, outBuf = null;
         string lastDesktop = null;
-        DateTime lastSent = DateTime.MinValue;
-        var ms = new MemoryStream();
-        int lastQuality = -1;
-        EncoderParameters ep = null;
+        int w = 0, h = 0;
 
         while (capturing)
         {
@@ -170,62 +174,105 @@ static class Agent
                     lastDesktop = desk;
                     var nb = Encoding.UTF8.GetBytes(desk);
                     Emit(2, nb, nb.Length);
-                    lastSent = DateTime.MinValue;
+                    forceFull = true;
                 }
-                int w = GetSystemMetrics(0), h = GetSystemMetrics(1);
-                if (w <= 0 || h <= 0) { Thread.Sleep(200); continue; }
-                if (bmp == null || bmp.Width != w || bmp.Height != h)
+                int nw = GetSystemMetrics(0), nh = GetSystemMetrics(1);
+                if (nw <= 0 || nh <= 0) { Thread.Sleep(200); continue; }
+                if (bmp == null || nw != w || nh != h)
                 {
                     if (bmp != null) bmp.Dispose();
-                    if (prev != null) prev.Dispose();
+                    w = nw; h = nh;
                     bmp = new Bitmap(w, h, PixelFormat.Format32bppRgb);
-                    prev = new Bitmap(w, h, PixelFormat.Format32bppRgb);
-                    lastSent = DateTime.MinValue;
+                    cur = new byte[w * h * 4];
+                    prev = new byte[w * h * 4];
+                    outBuf = new byte[6 + ((h + TILE - 1) / TILE) * 8 + w * h * 4];
+                    forceFull = true;
                 }
                 using (var g = Graphics.FromImage(bmp))
                 {
                     g.CopyFromScreen(0, 0, 0, 0, new Size(w, h), CopyPixelOperation.SourceCopy);
                 }
-
-                bool changed = !SameImage(bmp, prev);
-                if (changed || (DateTime.UtcNow - lastSent).TotalMilliseconds > 1000)
+                var rect = new Rectangle(0, 0, w, h);
+                var bd = bmp.LockBits(rect, ImageLockMode.ReadOnly, PixelFormat.Format32bppRgb);
+                try
                 {
-                    if (quality != lastQuality)
+                    int stride0 = w * 4;
+                    if (bd.Stride == stride0) Marshal.Copy(bd.Scan0, cur, 0, stride0 * h);
+                    else for (int y = 0; y < h; y++) Marshal.Copy(bd.Scan0 + y * bd.Stride, cur, y * stride0, stride0);
+                }
+                finally { bmp.UnlockBits(bd); }
+
+                bool full = forceFull;
+                forceFull = false;
+                int pos = 6, count = 0;
+                fixed (byte* pc = cur, pp = prev, po = outBuf)
+                {
+                    int stride = w * 4;
+                    int tilesX = (w + TILE - 1) / TILE;
+                    for (int ty = 0; ty * TILE < h; ty++)
                     {
-                        lastQuality = quality;
-                        ep = new EncoderParameters(1);
-                        ep.Param[0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, (long)lastQuality);
+                        int y0 = ty * TILE, y1 = Math.Min(h, y0 + TILE);
+                        int minTx = int.MaxValue, maxTx = -1;
+                        if (full) { minTx = 0; maxTx = tilesX - 1; }
+                        else
+                        {
+                            for (int tx = 0; tx < tilesX; tx++)
+                            {
+                                int x0 = tx * TILE, bytes = (Math.Min(w, x0 + TILE) - x0) * 4;
+                                for (int y = y0; y < y1; y++)
+                                {
+                                    int off = y * stride + x0 * 4;
+                                    if (memcmp((IntPtr)(pc + off), (IntPtr)(pp + off), (UIntPtr)(uint)bytes) != 0)
+                                    {
+                                        if (tx < minTx) minTx = tx;
+                                        maxTx = tx;
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+                        if (maxTx < 0) continue;
+                        int rx = minTx * TILE, rw = Math.Min(w, (maxTx + 1) * TILE) - rx;
+                        *(ushort*)(po + pos) = (ushort)rx;
+                        *(ushort*)(po + pos + 2) = (ushort)y0;
+                        *(ushort*)(po + pos + 4) = (ushort)rw;
+                        *(ushort*)(po + pos + 6) = (ushort)(y1 - y0);
+                        pos += 8;
+                        for (int y = y0; y < y1; y++)
+                        {
+                            byte* src = pc + y * stride + rx * 4;
+                            byte* dst = po + pos;
+                            for (int x = 0; x < rw; x++)
+                            {
+                                dst[0] = src[2]; dst[1] = src[1]; dst[2] = src[0]; dst[3] = 255;
+                                src += 4; dst += 4;
+                            }
+                            pos += rw * 4;
+                        }
+                        count++;
                     }
-                    ms.SetLength(0);
-                    bmp.Save(ms, jpeg, ep);
-                    Emit(1, ms.GetBuffer(), (int)ms.Length);
-                    lastSent = DateTime.UtcNow;
-                    var t = prev; prev = bmp; bmp = t;
+                    *(ushort*)(po) = (ushort)w;
+                    *(ushort*)(po + 2) = (ushort)h;
+                    *(ushort*)(po + 4) = (ushort)count;
+                }
+                if (count > 0)
+                {
+                    Emit(4, outBuf, pos);
+                    var t = prev; prev = cur; cur = t;
                 }
             }
-            catch (Exception)
+            catch (Exception e)
             {
                 // a troca de área de trabalho pode falhar por um instante; tenta de novo
                 threadDesktop = null;
+                forceFull = true;
+                if (sendFailures++ < 40) Log("captura: " + e.Message);
                 Thread.Sleep(100);
             }
             int wait = 1000 / Math.Max(1, fps) - (int)(DateTime.UtcNow - start).TotalMilliseconds;
             if (wait > 0) Thread.Sleep(wait);
         }
         if (bmp != null) bmp.Dispose();
-        if (prev != null) prev.Dispose();
-    }
-
-    static bool SameImage(Bitmap a, Bitmap b)
-    {
-        var rect = new Rectangle(0, 0, a.Width, a.Height);
-        var da = a.LockBits(rect, ImageLockMode.ReadOnly, a.PixelFormat);
-        var db = b.LockBits(rect, ImageLockMode.ReadOnly, b.PixelFormat);
-        try
-        {
-            return memcmp(da.Scan0, db.Scan0, (UIntPtr)(long)(da.Stride * a.Height)) == 0;
-        }
-        finally { a.UnlockBits(da); b.UnlockBits(db); }
     }
 
     static void StartCapture(int f, int q)
@@ -281,6 +328,7 @@ static class Agent
                     case "c": CtrlAltDel(); break;
                     case "f": StartCapture(int.Parse(p[1]), int.Parse(p[2])); break;
                     case "s": capturing = false; break;
+                    case "r": forceFull = true; break;
                 }
             }
             catch (Exception e) { Log("comando '" + line + "': " + e.Message); threadDesktop = null; }

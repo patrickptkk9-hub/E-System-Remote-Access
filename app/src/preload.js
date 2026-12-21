@@ -30,6 +30,7 @@ contextBridge.exposeInMainWorld('esys', {
   onHostSignal: on('host-signal'),
   onHostStop: on('host-stop'),
   onFrame: on('frame'),
+  onTiles: on('tiles'),
   onDesktop: on('desktop'),
   captureStart: (fps, q) => ipcRenderer.send('capture-start', fps, q),
   screenSource: () => ipcRenderer.invoke('screen-source'),
