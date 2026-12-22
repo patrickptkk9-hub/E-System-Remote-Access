@@ -27,6 +27,7 @@ static class Clip
     [DllImport("user32.dll")] static extern bool EmptyClipboard();
     [DllImport("user32.dll")] static extern bool IsClipboardFormatAvailable(uint fmt);
     [DllImport("user32.dll")] static extern IntPtr GetClipboardData(uint fmt);
+    [DllImport("user32.dll", SetLastError = true)] static extern uint EnumClipboardFormats(uint fmt);
     [DllImport("user32.dll")] static extern IntPtr SetClipboardData(uint fmt, IntPtr mem);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern uint RegisterClipboardFormat(string name);
     [DllImport("kernel32.dll")] static extern IntPtr GlobalAlloc(uint flags, UIntPtr bytes);
@@ -78,19 +79,19 @@ static class Clip
                 try
                 {
                     sb.Append("seq ").Append(GetClipboardSequenceNumber()).Append('\n');
-                    if (IsClipboardFormatAvailable(CF_HDROP))
+                    var fmts = new StringBuilder();
+                    for (uint f0 = EnumClipboardFormats(0); f0 != 0; f0 = EnumClipboardFormats(f0)) fmts.Append(f0).Append(',');
+                    sb.Append("formats ").Append(fmts).Append(" err ").Append(Marshal.GetLastWin32Error()).Append('\n');
+                    IntPtr drop = GetClipboardData(CF_HDROP);
+                    if (drop != IntPtr.Zero)
                     {
-                        IntPtr drop = GetClipboardData(CF_HDROP);
-                        if (drop != IntPtr.Zero)
+                        uint n = DragQueryFile(drop, 0xFFFFFFFF, null, 0);
+                        for (uint i = 0; i < n; i++)
                         {
-                            uint n = DragQueryFile(drop, 0xFFFFFFFF, null, 0);
-                            for (uint i = 0; i < n; i++)
-                            {
-                                uint len = DragQueryFile(drop, i, null, 0);
-                                var f = new StringBuilder((int)len + 1);
-                                DragQueryFile(drop, i, f, len + 1);
-                                sb.Append("F ").Append(f.ToString()).Append('\n');
-                            }
+                            uint len = DragQueryFile(drop, i, null, 0);
+                            var f = new StringBuilder((int)len + 1);
+                            DragQueryFile(drop, i, f, len + 1);
+                            sb.Append("F ").Append(f.ToString()).Append('\n');
                         }
                     }
                     else if (IsClipboardFormatAvailable(CF_UNICODETEXT))
