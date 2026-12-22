@@ -164,6 +164,9 @@ async def main():
             print('copiado lá, lido pelo app:', r.get('kind'), repr(r.get('text')))
             ok_b = r.get('kind') == 'text' and r.get('text', '').strip() == 'de lá para cá 456'
             ps(f"Add-Type -AssemblyName System.Windows.Forms; $l = New-Object System.Collections.Specialized.StringCollection; [void]$l.Add('{txt}'); [System.Windows.Forms.Clipboard]::SetFileDropList($l)")
+            print('lista de arquivos na área de transferência (PowerShell):', ps('(Get-Clipboard -Format FileDropList | ForEach-Object { $_.FullName }) -join ";"'))
+            clip_exe = os.path.join(os.path.dirname(svc), 'esystem-clip.exe')
+            print('esystem-clip get (usuário do teste):', subprocess.run([clip_exe, 'get'], capture_output=True, text=True, encoding='utf-8', errors='replace').stdout[:300])
             r = await ses.evaluate("esysClip._request({ op: 'clip-get', rid: 'tc3' })")
             print('arquivo copiado lá:', r.get('kind'), [i.get('rel') for i in r.get('items', [])][:3])
             ok_c = r.get('kind') == 'files'

@@ -10,29 +10,36 @@
   let drawing = false;
   let nextFrame = null;
 
-  // Mesmo com a tela parada, entrega quadros ao codificador (15 por segundo): é assim
-  // que ele vai refinando a imagem até ficar nítida depois de uma mudança grande.
-  let refineTimer = null;
-  function keepRefining() {
-    if (refineTimer) return;
-    refineTimer = setInterval(() => {
-      if (!sessions.size) { clearInterval(refineTimer); refineTimer = null; return; }
-      if (agentTrack && agentTrack.readyState === 'live' && agentTrack.requestFrame) agentTrack.requestFrame();
-    }, 66);
+  // A imagem é montada num OffscreenCanvas e entregue ao WebRTC como quadros de vídeo
+  // em ritmo fixo (25 por segundo), mesmo com a tela parada: assim o codificador vai
+  // refinando até ficar nítida, e nada depende da janela (oculta) ser desenhada.
+  const FPS = 25;
+  let writer = null;
+  let ticker = null;
+  let writing = false;
+
+  function tick() {
+    if (!sessions.size || !writer || writing) return;
+    if (writer.desiredSize !== null && writer.desiredSize <= 0) return;
+    writing = true;
+    let frame;
+    try {
+      frame = new VideoFrame(canvas, { timestamp: Math.round(performance.now() * 1000) });
+    } catch { writing = false; return; }
+    writer.write(frame).catch(() => {}).finally(() => { writing = false; });
   }
 
   function getAgentTrack() {
-    keepRefining();
     if (agentTrack && agentTrack.readyState === 'live') return agentTrack;
-    canvas = document.createElement('canvas');
-    canvas.width = 1280;
-    canvas.height = 720;
+    canvas = new OffscreenCanvas(1280, 720);
     ctx = canvas.getContext('2d', { alpha: false });
     ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
-    const stream = canvas.captureStream(0);
-    agentTrack = stream.getVideoTracks()[0];
+    agentTrack = new MediaStreamTrackGenerator({ kind: 'video' });
+    writer = agentTrack.writable.getWriter();
     try { agentTrack.contentHint = 'detail'; } catch {}
+    clearInterval(ticker);
+    ticker = setInterval(tick, Math.round(1000 / FPS));
     return agentTrack;
   }
 
@@ -48,7 +55,6 @@
       }
       ctx.drawImage(bmp, 0, 0);
       bmp.close();
-      if (agentTrack && agentTrack.requestFrame) agentTrack.requestFrame();
     } catch {}
     drawing = false;
     if (nextFrame) { const b = nextFrame; nextFrame = null; drawFrame(b); }
@@ -72,7 +78,6 @@
       ctx.putImageData(new ImageData(px, w, h), x, y);
       pos += len;
     }
-    if (agentTrack && agentTrack.requestFrame) agentTrack.requestFrame();
   }
   if (api.onTiles) api.onTiles(drawTiles);
 
