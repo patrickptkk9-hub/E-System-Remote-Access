@@ -137,10 +137,13 @@ async def main():
                     b64 = base64.b64encode(buf.getvalue()).decode()
                     for i in range(0, len(b64), 3000):
                         print('IMG_%s_%03d %s' % (nome, i // 3000, b64[i:i + 3000]), flush=True)
-                mse = ((got - real) ** 2).mean()
+                # compara o brilho (luminância): o vídeo guarda a cor com menos detalhe
+                # (4:2:0), então as franjas coloridas do ClearType somem; o texto não
+                luma = lambda im: im[..., 0] * 0.299 + im[..., 1] * 0.587 + im[..., 2] * 0.114
+                mse = ((luma(got) - luma(real)) ** 2).mean()
                 psnr = 99.0 if mse == 0 else 10 * np.log10(255 ** 2 / mse)
-                print('qualidade (PSNR, quanto maior melhor):', round(psnr, 1), 'dB', got.shape)
-                results['qualidade'] = bool(psnr >= 32)
+                print('qualidade (PSNR do brilho, quanto maior melhor):', round(psnr, 1), 'dB', got.shape)
+                results['qualidade'] = bool(psnr >= 33)
                 Image.fromarray(got.astype('uint8')).crop((0, 0, 700, 400)).save('e2e-qualidade-recebida.png')
                 Image.fromarray(real.astype('uint8')).crop((0, 0, 700, 400)).save('e2e-qualidade-real.png')
             else:
