@@ -104,7 +104,8 @@ async def main():
         # qualidade: compara um quadro recebido com a tela de verdade (PSNR)
         txt = os.path.join(os.environ['TEMP'], 'qualidade.txt')
         open(txt, 'w').write(('Qualidade da imagem E-System 0123456789 abcdefghijklmnopqrstuvwxyz ÁÉÍÓÚ çãõ\n') * 40)
-        subprocess.Popen(['notepad.exe', txt])
+        subprocess.run(['powershell', '-NoProfile', '-Command', f"Start-Process notepad.exe -ArgumentList '{txt}' -WindowStyle Maximized"])
+        await asyncio.sleep(2)
         show_session_window(1)  # janela de acesso pequena no canto; a comparação usa o resto da tela
         await asyncio.sleep(5)
         for _ in range(2):
@@ -168,7 +169,7 @@ async def main():
             clip_exe = os.path.join(os.path.dirname(svc), 'esystem-clip.exe')
             print('esystem-clip get (usuário do teste):', subprocess.run([clip_exe, 'get'], capture_output=True, text=True, encoding='utf-8', errors='replace').stdout[:300])
             r = await ses.evaluate("esysClip._request({ op: 'clip-get', rid: 'tc3' })")
-            print('arquivo copiado lá:', r.get('kind'), [i.get('rel') for i in r.get('items', [])][:3])
+            print('arquivo copiado lá:', r.get('kind'), [i.get('rel') for i in r.get('items', [])][:3], 'saída:', repr(r.get('raw')))
             ok_c = r.get('kind') == 'files'
             results['copiar_colar'] = ok_a and ok_b and ok_c
         except Exception as e:

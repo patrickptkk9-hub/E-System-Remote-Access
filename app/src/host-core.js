@@ -169,7 +169,7 @@ module.exports = function createHostCore({ store, conn, hostContents, systemMode
         if (r.seq === ownSeq) return { kind: 'none', seq: r.seq };
         if (r.files) return { kind: 'files', seq: r.seq, ...clip.walk(r.files) };
         if (r.text && r.text !== ownText) return { kind: 'text', seq: r.seq, text: r.text };
-        return { kind: 'none', seq: r.seq };
+        return { kind: 'none', seq: r.seq, raw: r.raw };
       }
     }
     return { error: 'operação desconhecida' };

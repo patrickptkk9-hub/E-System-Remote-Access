@@ -34,7 +34,7 @@ function parseSeq(out) {
 async function read() {
   if (!available()) return { seq: 0 };
   const out = await run(['get']);
-  const res = { seq: parseSeq(out) };
+  const res = { seq: parseSeq(out), raw: out.slice(0, 300) };
   const files = [];
   for (const line of out.split(/\r?\n/)) {
     if (line.startsWith('F ')) files.push(line.slice(2));
